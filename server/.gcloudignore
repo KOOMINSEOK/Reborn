@@ -1,0 +1,6 @@
+# 기본값(.gitignore 따름)이면 build/ 가 빠져서 jar 가 안 올라간다 → 필요한 것만
+*
+!Dockerfile
+!build/
+!build/libs/
+!build/libs/server-all.jar
