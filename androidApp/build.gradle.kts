@@ -22,6 +22,8 @@ android {
         fun key(name: String) = "\"${keys.getProperty(name, "").trim()}\""
         buildConfigField("String", "NAVER_CLIENT_ID", key("NAVER_CLIENT_ID"))
         buildConfigField("String", "NAVER_CLIENT_SECRET", key("NAVER_CLIENT_SECRET"))
+        // 비우면 내 PC 서버(에뮬레이터 10.0.2.2:8080), 배포 주소를 넣으면 그 서버로
+        buildConfigField("String", "SERVER_URL", key("SERVER_URL"))
     }
 
     buildTypes {

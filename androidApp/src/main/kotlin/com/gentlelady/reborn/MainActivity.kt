@@ -12,6 +12,7 @@ import com.gentlelady.reborn.core.auth.OAUTH_REDIRECT
 import com.gentlelady.reborn.core.auth.OAuthRedirects
 import com.gentlelady.reborn.core.auth.SessionStorage
 import com.gentlelady.reborn.core.auth.SocialLoginLauncher
+import com.gentlelady.reborn.core.network.ApiConfig
 import com.gentlelady.reborn.di.initKoin
 import com.gentlelady.reborn.home.ui.HomeRoute
 import com.navercorp.nid.NaverIdLoginSDK
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        BuildConfig.SERVER_URL.takeIf { it.isNotBlank() }?.let { ApiConfig.BASE_URL = it.trimEnd('/') }
         initKoin {
             androidContext(this@MainActivity)
             modules(

@@ -16,6 +16,12 @@ kotlin {
     jvmToolchain(17)
 }
 
+// 배포용 jar: flyway-core 와 flyway-database-postgresql 이 같은 이름의 플러그인 목록 파일을 가져서
+// 합치지 않으면 하나가 덮여 마이그레이션 파일을 못 찾는다
+tasks.shadowJar {
+    mergeServiceFiles()
+}
+
 tasks.test {
     // 로컬 server/.env 가 테스트로 새지 않도록 격리 (빈 값 = 파일보다 우선)
     environment("DB_URL", "")
