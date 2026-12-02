@@ -173,6 +173,42 @@ class RebornApi(
         client.post("notifications/read") { parameter("upTo", upTo) }
     }
 
+    // ---------- 저장·보관 ----------
+    /** 저장(PUT)/취소(DELETE). 둘 다 여러 번 해도 같다. 못 보는 글이면 404 */
+    suspend fun setSaved(target: InteractionTarget, id: String, saved: Boolean) {
+        val path = "${target.parentPath}/$id/save"
+        if (saved) client.put(path) else client.delete(path)
+    }
+
+    suspend fun savedPosts(offset: Int = 0): FeedDto = client.get("me/saved/posts") { parameter("offset", offset) }.body()
+
+    suspend fun savedHistory(offset: Int = 0): com.gentlelady.reborn.core.network.dto.HistoryListDto =
+        client.get("me/saved/history") { parameter("offset", offset) }.body()
+
+    /** 내 글 보관(POST)/되돌리기(DELETE) */
+    suspend fun setArchived(postId: String, archived: Boolean) {
+        val path = "posts/$postId/archive"
+        if (archived) client.post(path) else client.delete(path)
+    }
+
+    suspend fun archivedPosts(offset: Int = 0): FeedDto = client.get("me/archive") { parameter("offset", offset) }.body()
+
+    /**
+     * 페이지를 끝까지 이어 받는다 (관리 화면 — 저장·보관 목록은 한 화면에 다 보여 준다).
+     * ponytail: 최대 [MAX_ALL_PAGES] 페이지(약 3천 개). 그보다 많이 쌓이면 화면에 무한 스크롤로.
+     */
+    suspend fun <T> allPages(page: suspend (offset: Int) -> Pair<List<T>, Int?>): List<T> {
+        val all = mutableListOf<T>()
+        var offset: Int? = 0
+        var pages = 0
+        while (offset != null && pages++ < MAX_ALL_PAGES) {
+            val (items, next) = page(offset)
+            all += items
+            offset = next
+        }
+        return all
+    }
+
     // ---------- 메시지 ----------
     suspend fun conversations(): ConversationListDto = client.get("conversations").body()
 
@@ -273,6 +309,7 @@ enum class InteractionTarget(val parentPath: String, val commentPath: String) {
 
 private const val UPLOAD_TIMEOUT_MS = 60_000L
 const val GUESTBOOK_PAGE_SIZE = 30
+private const val MAX_ALL_PAGES = 100
 
 @kotlinx.serialization.Serializable
 data class NaverLoginDto(val accessToken: String)
