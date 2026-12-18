@@ -1,6 +1,5 @@
 package com.gentlelady.reborn.feature.management.scheduled_feed.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,10 +20,10 @@ import androidx.compose.ui.unit.sp
 import com.gentlelady.reborn.Res
 import com.gentlelady.reborn.core.designsystem.components.OverflowAction
 import com.gentlelady.reborn.core.designsystem.components.OverflowActionMenu
+import com.gentlelady.reborn.core.designsystem.components.RebornImage
 import com.gentlelady.reborn.core.theme.RebornCobaltBlue
 import com.gentlelady.reborn.img_memorial_bg_dummy
 import com.gentlelady.reborn.management.scheduled_feed.domain.model.ScheduledFeedItem
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -39,8 +38,9 @@ internal fun ScheduledFeedGridCard(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Image(
-            painter = painterResource(item.thumbnail),
+        RebornImage(
+            url = item.imageUrl,
+            fallback = item.thumbnail ?: Res.drawable.img_memorial_bg_dummy,
             contentDescription = item.title,
             modifier = Modifier
                 .fillMaxWidth()
@@ -87,7 +87,6 @@ private fun ScheduledFeedGridCardPreview() {
                 thumbnail = Res.drawable.img_memorial_bg_dummy
             ),
             actions = listOf(
-                OverflowAction("수정") {},
                 OverflowAction("삭제", isDestructive = true) {},
                 OverflowAction("지금 올리기") {}
             ),

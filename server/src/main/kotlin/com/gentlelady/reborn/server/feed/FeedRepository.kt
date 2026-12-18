@@ -214,6 +214,28 @@ class FeedRepository {
             archived, postId, authorId,
         ) == 1
 
+    /** 내 예약 글, 먼저 공개될 순. 아직 발행 전인 것만 */
+    fun scheduledPosts(authorId: UUID, offset: Int, limit: Int): List<PostResponse> =
+        Db.query(
+            POST_SELECT + """
+            where p.author_id = v.viewer and p.status = 'scheduled'
+            order by p.publish_at, p.id
+            offset ? limit ?
+            """.trimIndent(),
+            authorId, offset, limit,
+        ) { it.toPost("scheduled") }
+
+    /** 예약 글 삭제. 내 글이 아니거나 그 사이 발행됐으면 false — 이미 공개된 글은 지우지 않는다 */
+    fun deleteScheduled(authorId: UUID, postId: UUID): Boolean =
+        Db.update("delete from posts where id = ? and author_id = ? and status = 'scheduled'", postId, authorId) == 1
+
+    /** 예약 시각을 기다리지 않고 바로 공개 (예약 발행과 같은 처리). 내 글이 아니거나 이미 발행됐으면 false */
+    fun publishNow(authorId: UUID, postId: UUID): Boolean =
+        Db.update(
+            "update posts set status = 'published', created_at = now() where id = ? and author_id = ? and status = 'scheduled'",
+            postId, authorId,
+        ) == 1
+
     /** 저장/취소. 저장은 지금 볼 수 있는 글만 (못 보면 false) — 둘 다 여러 번 해도 같다 */
     fun setSaved(viewerId: UUID, postId: UUID, saved: Boolean): Boolean {
         if (!saved) {
@@ -266,7 +288,7 @@ private const val RANDOM_POOL = 200
 private const val POST_SELECT = """
     select p.id, p.author_id, pr.display_name as author_name, pr.handle as author_handle,
            pr.avatar_url as author_avatar_url,
-           p.caption, p.image_urls, p.is_posthumous, p.status,
+           p.caption, p.image_urls, p.is_posthumous, p.status, p.publish_at,
            p.like_count, p.comment_count, p.created_at, p.archived_at is not null as archived, p.author_id = v.viewer as mine,
            exists(select 1 from post_likes pl where pl.post_id = p.id and pl.user_id = v.viewer) as liked,
            exists(select 1 from saves sv where sv.user_id = v.viewer and sv.kind = 'post' and sv.target_id = p.id) as saved
@@ -323,4 +345,7 @@ private fun ResultSet.toPost(source: String) = PostResponse(
     liked = getBoolean("liked"),
     createdAt = getObject("created_at", OffsetDateTime::class.java).toString(),
     source = source,
+    // 초가 0이어도 "...:00Z" 로 나오게 Instant 로 (OffsetDateTime 은 초를 빼서 앱이 못 읽는다)
+    publishAt = getObject("publish_at", OffsetDateTime::class.java)
+        ?.takeIf { getString("status") == "scheduled" }?.toInstant()?.toString(),
 )

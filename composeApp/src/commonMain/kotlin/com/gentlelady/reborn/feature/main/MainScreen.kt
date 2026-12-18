@@ -191,7 +191,10 @@ fun MainScreen(
             // 6-1. 🆕 "+" 버튼으로 진입하는 게시글 작성 플로우
             feedWriteNavGraph(
                 navController = navController,
-                onPosted = { onHomeIntent(HomeIntent.LoadFeed) }
+                onPosted = {
+                    onHomeIntent(HomeIntent.LoadFeed)
+                    onScheduledFeedIntent(ScheduledFeedIntent.LoadScheduledFeed) // 프로필의 예약 개수
+                }
             )
 
             // 2. 검색 화면 그래프

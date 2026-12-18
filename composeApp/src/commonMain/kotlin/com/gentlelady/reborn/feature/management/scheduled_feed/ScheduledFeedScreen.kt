@@ -4,11 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -18,6 +25,7 @@ import com.gentlelady.reborn.Res
 import com.gentlelady.reborn.core.designsystem.components.OverflowAction
 import com.gentlelady.reborn.core.designsystem.components.RebornBackTopAppBar
 import com.gentlelady.reborn.core.theme.RebornDividerGray
+import com.gentlelady.reborn.feature.management.saved.EmptyNote
 import com.gentlelady.reborn.feature.management.scheduled_feed.components.ScheduledFeedGridCard
 import com.gentlelady.reborn.feature.management.scheduled_feed.components.ScheduledReminderRow
 import com.gentlelady.reborn.img_memorial_bg_dummy
@@ -35,8 +43,19 @@ fun ScheduledFeedScreen(
     state: ScheduledFeedState,
     onIntent: (ScheduledFeedIntent) -> Unit
 ) {
+    // 들어올 때마다 서버 목록 (그 사이 예약 글을 썼거나 공개됐을 수 있다)
+    LaunchedEffect(Unit) { onIntent(ScheduledFeedIntent.LoadScheduledFeed) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            onIntent(ScheduledFeedIntent.MessageShown)
+        }
+    }
+
     Scaffold(
         containerColor = Color.White,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             RebornBackTopAppBar(
                 title = "예약된 피드 및 리마인드",
@@ -60,6 +79,17 @@ fun ScheduledFeedScreen(
                 )
             }
 
+            if (!state.isLoading && state.loadFailed) {
+                item {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyNote("예약한 게시물을 불러오지 못했어요.")
+                        TextButton(onClick = { onIntent(ScheduledFeedIntent.LoadScheduledFeed) }) { Text("다시 시도") }
+                    }
+                }
+            } else if (!state.isLoading && state.feeds.isEmpty()) {
+                item { EmptyNote("예약한 게시물이 없어요.") }
+            }
+
             items(state.feeds.chunked(2)) { rowFeeds ->
                 Row(
                     modifier = Modifier
@@ -71,9 +101,6 @@ fun ScheduledFeedScreen(
                         ScheduledFeedGridCard(
                             item = feed,
                             actions = listOf(
-                                OverflowAction("수정") {
-                                    onIntent(ScheduledFeedIntent.ClickFeedAction(feed.id, ScheduledFeedAction.EDIT))
-                                },
                                 OverflowAction("삭제", isDestructive = true) {
                                     onIntent(ScheduledFeedIntent.ClickFeedAction(feed.id, ScheduledFeedAction.DELETE))
                                 },
@@ -105,6 +132,10 @@ fun ScheduledFeedScreen(
                 )
             }
 
+            if (state.isServerData) {
+                item { EmptyNote("리마인드는 준비 중이에요.") }
+            }
+
             items(state.reminders, key = { it.id }) { reminder ->
                 ScheduledReminderRow(
                     item = reminder,
@@ -125,6 +156,22 @@ fun ScheduledFeedScreen(
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
+    }
+
+    state.confirm?.let { (item, action) ->
+        val delete = action == ScheduledFeedAction.DELETE
+        AlertDialog(
+            onDismissRequest = { onIntent(ScheduledFeedIntent.DismissFeedAction) },
+            containerColor = Color.White,
+            title = { Text(if (delete) "예약한 게시물을 지울까요?" else "지금 바로 올릴까요?") },
+            text = {
+                Text(item.title + if (delete) "\n\n지우면 되돌릴 수 없어요." else "\n\n예약한 날을 기다리지 않고 바로 공개돼요.")
+            },
+            confirmButton = {
+                TextButton(onClick = { onIntent(ScheduledFeedIntent.ConfirmFeedAction) }) { Text(if (delete) "삭제" else "올리기") }
+            },
+            dismissButton = { TextButton(onClick = { onIntent(ScheduledFeedIntent.DismissFeedAction) }) { Text("취소") } }
+        )
     }
 }
 

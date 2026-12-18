@@ -123,6 +123,15 @@ fun HomeRoute() {
         if (unblockedToken > 0) homeViewModel.handleIntent(HomeIntent.LoadFeed)
     }
 
+    // 예약 글을 지우거나 지금 올리면 홈 피드·내 프로필에 바로 반영
+    val changedToken = scheduledFeedState.changedToken
+    LaunchedEffect(changedToken) {
+        if (changedToken > 0) {
+            homeViewModel.handleIntent(HomeIntent.LoadFeed)
+            myProfileViewModel.handleIntent(MyProfileIntent.LoadProfile)
+        }
+    }
+
     // 로그인 상태가 바뀌면 피드·내 프로필을 다시 불러온다 (mock ↔ 서버 데이터 전환, 다른 계정 사진이 남지 않게).
     LaunchedEffect(loginState.loggedIn) {
         homeViewModel.handleIntent(HomeIntent.LoadFeed)
@@ -137,7 +146,8 @@ fun HomeRoute() {
         onSearchIntent = { intent -> searchViewModel.dispatch(intent) },
         messageState = messageState,
         onMessageIntent = { intent -> messageViewModel.handleIntent(intent) },
-        myProfileState = myProfileState, // 🆕 수집된 프로필 상태 파라미터 하향 주입
+        // 예약 개수는 예약 관리와 같은 목록에서 센다
+        myProfileState = myProfileState.copy(scheduledFeedCount = scheduledFeedState.feeds.size + scheduledFeedState.reminders.size), // 🆕 수집된 프로필 상태 파라미터 하향 주입
         onMyProfileIntent = { intent -> myProfileViewModel.handleIntent(intent) }, // 🆕 프로필 인텐트 핸들러 바인딩 완료
         scheduledFeedState = scheduledFeedState,
         onScheduledFeedIntent = { intent -> scheduledFeedViewModel.handleIntent(intent) },

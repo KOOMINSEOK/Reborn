@@ -22,6 +22,8 @@ data class PostDto(
     val mine: Boolean = false,
     val createdAt: String,
     val source: String = "following",
+    /** 예약 글의 공개 시각 (ISO-8601). 발행된 글이면 null */
+    val publishAt: String? = null,
 )
 
 @Serializable

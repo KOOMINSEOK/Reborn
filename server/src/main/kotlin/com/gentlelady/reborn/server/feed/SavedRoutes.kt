@@ -19,7 +19,7 @@ import java.util.UUID
 private const val DEFAULT_LIMIT = 30
 private const val MAX_LIMIT = 100
 
-/** 저장(게시물·추억 글)과 내 게시물 보관함 */
+/** 저장(게시물·추억 글), 내 게시물 보관함, 내 예약 글 */
 fun Route.savedRoutes(feed: FeedRepository, memorials: MemorialRepository) {
     authenticate(SUPABASE_AUTH) {
         put("/posts/{id}/save") { respondSaved(feed.setSaved(call.userId(), id() ?: return@put notFound(), true)) }
@@ -49,6 +49,19 @@ fun Route.savedRoutes(feed: FeedRepository, memorials: MemorialRepository) {
             val (offset, limit) = page()
             val items = feed.archivedPosts(call.userId(), offset, limit)
             call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+        }
+
+        /** 예약 글 목록·삭제·지금 올리기. 내 예약 글이 아니면(이미 발행됨 포함) 404 */
+        get("/me/scheduled") {
+            val (offset, limit) = page()
+            val items = feed.scheduledPosts(call.userId(), offset, limit)
+            call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+        }
+        delete("/me/scheduled/{id}") {
+            if (feed.deleteScheduled(call.userId(), id() ?: return@delete notFound())) call.respond(HttpStatusCode.NoContent) else notFound()
+        }
+        post("/me/scheduled/{id}/publish") {
+            if (feed.publishNow(call.userId(), id() ?: return@post notFound())) call.respond(HttpStatusCode.NoContent) else notFound()
         }
     }
 }

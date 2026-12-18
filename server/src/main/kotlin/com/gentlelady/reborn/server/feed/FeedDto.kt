@@ -38,6 +38,8 @@ data class PostResponse(
     val createdAt: String,
     /** "following" | "recommended" — 피드에 들어온 이유. */
     val source: String = "following",
+    /** 예약 글의 공개 시각 (ISO-8601). 발행된 글이면 null */
+    val publishAt: String? = null,
 )
 
 @Serializable
