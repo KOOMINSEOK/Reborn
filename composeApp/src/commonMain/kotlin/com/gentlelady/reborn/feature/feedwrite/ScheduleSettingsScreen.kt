@@ -43,7 +43,10 @@ import com.gentlelady.reborn.feedwrite.presentation.FeedWriteState
 import com.gentlelady.reborn.feedwrite.presentation.PostVisibility
 import com.gentlelady.reborn.feedwrite.presentation.ScheduleOption
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,6 +168,15 @@ fun ScheduleSettingsScreen(
                         onIntent(FeedWriteIntent.SelectCustomDate(date))
                         showCalendar = false
                     }
+                )
+            }
+
+            if (state.scheduleOption == ScheduleOption.CUSTOM) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "* 선택한 날이 지났더라도 사망이 확인된 뒤에 공개돼요.",
+                    fontSize = 12.sp,
+                    color = RebornSlateGray
                 )
             }
 
@@ -294,8 +306,9 @@ private fun MonthCalendar(
     onCancel: () -> Unit,
     onConfirm: (LocalDate) -> Unit
 ) {
-    var year by remember { mutableStateOf(selectedDate?.year ?: 2026) }
-    var month by remember { mutableStateOf(selectedDate?.monthNumber ?: 9) }
+    val shown = remember { selectedDate ?: Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    var year by remember { mutableStateOf(shown.year) }
+    var month by remember { mutableStateOf(shown.monthNumber) }
     var pickedDay by remember { mutableStateOf(selectedDate?.takeIf { it.year == year && it.monthNumber == month }?.dayOfMonth) }
 
     Column(

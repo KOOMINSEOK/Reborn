@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 
 /**
@@ -40,7 +39,8 @@ class FeedWriteViewModel(
                 images = current.images,
                 uploadedImageUrls = current.uploadedImageUrls,
                 isPosthumous = type == FeedPostType.POSTHUMOUS,
-                publishAt = current.publishAt(type, Clock.System.now(), TimeZone.currentSystemDefault()),
+                publishAt = current.publishAt(type, TimeZone.currentSystemDefault()),
+                publishAfterDays = current.publishAfterDays(type),
                 requestId = current.requestId,
             )
             _state.update { FeedWriteReducer.reduce(it, result) }

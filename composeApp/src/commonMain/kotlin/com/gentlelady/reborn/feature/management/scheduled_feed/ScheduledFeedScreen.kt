@@ -165,7 +165,7 @@ fun ScheduledFeedScreen(
             containerColor = Color.White,
             title = { Text(if (delete) "예약한 게시물을 지울까요?" else "지금 바로 올릴까요?") },
             text = {
-                Text(item.title + if (delete) "\n\n지우면 되돌릴 수 없어요." else "\n\n예약한 날을 기다리지 않고 바로 공개돼요.")
+                Text(item.title + if (delete) "\n\n지우면 되돌릴 수 없어요." else "\n\n사후 게시글이 아니라 지금 쓴 글로 바로 공개돼요.")
             },
             confirmButton = {
                 TextButton(onClick = { onIntent(ScheduledFeedIntent.ConfirmFeedAction) }) { Text(if (delete) "삭제" else "올리기") }

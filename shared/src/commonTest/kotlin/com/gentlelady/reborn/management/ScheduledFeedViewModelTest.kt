@@ -124,7 +124,8 @@ class ScheduledFeedViewModelTest {
 
     @Test
     fun labelUsesLocalDate() {
-        assertEquals("2029/08/15 예약됨", scheduleLabel("2029-08-14T15:00:00Z", TimeZone.of("Asia/Seoul")))
-        assertEquals("예약됨", scheduleLabel(null, TimeZone.UTC))
+        assertEquals("2029/08/15 예약됨", scheduleLabel("2029-08-14T15:00:00Z", null, TimeZone.of("Asia/Seoul")))
+        assertEquals("예약됨", scheduleLabel(null, null, TimeZone.UTC))
+        assertEquals("사망 후 7일 뒤 예약됨", scheduleLabel(null, 7, TimeZone.UTC))
     }
 }

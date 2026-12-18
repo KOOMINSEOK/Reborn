@@ -118,16 +118,21 @@ class FeedRepository {
             runCatching { OffsetDateTime.parse(it) }
                 .getOrElse { throw IllegalArgumentException("publishAt must be ISO-8601") }
         }
-        val status = if (publishAt != null) "scheduled" else "published"
+        val afterDays = req.publishAfterDays
+        require(publishAt == null || afterDays == null) { "use either publishAt or publishAfterDays" }
+        require(afterDays == null || (req.isPosthumous && afterDays in 0..MAX_PUBLISH_AFTER_DAYS)) { "invalid publishAfterDays" }
+        // 시점이 빠진 사후 글을 바로 공개해 버리지 않는다
+        require(!req.isPosthumous || publishAt != null || afterDays != null) { "posthumous post needs a schedule" }
+        val status = if (publishAt != null || afterDays != null) "scheduled" else "published"
         val requestId = req.clientRequestId?.let(UUID::fromString) // 형식 오류 → IllegalArgumentException → 400
         val id = Db.queryFirst(
             """
-            insert into posts (author_id, caption, image_urls, is_posthumous, status, publish_at, client_request_id)
-            values (?, ?, ?, ?, ?, ?, ?)
+            insert into posts (author_id, caption, image_urls, is_posthumous, status, publish_at, publish_after_days, client_request_id)
+            values (?, ?, ?, ?, ?, ?, ?::int, ?)
             on conflict (author_id, client_request_id) where client_request_id is not null do nothing
             returning id
             """.trimIndent(),
-            authorId, req.caption, req.imageUrls.toTypedArray(), req.isPosthumous, status, publishAt, requestId,
+            authorId, req.caption, req.imageUrls.toTypedArray(), req.isPosthumous, status, publishAt, afterDays, requestId,
         ) { it.getString("id") }
             // 충돌 = 같은 키로 이미 만든 글이 있음 (응답 유실 후 재시도) → 그 글을 돌려준다
             ?: requestId?.let { existingPostId(authorId, it) }
@@ -214,12 +219,12 @@ class FeedRepository {
             archived, postId, authorId,
         ) == 1
 
-    /** 내 예약 글, 먼저 공개될 순. 아직 발행 전인 것만 */
+    /** 내 예약 글. "사망 후 N일" 이 먼저, 그다음 날짜순. 아직 발행 전인 것만 */
     fun scheduledPosts(authorId: UUID, offset: Int, limit: Int): List<PostResponse> =
         Db.query(
             POST_SELECT + """
             where p.author_id = v.viewer and p.status = 'scheduled'
-            order by p.publish_at, p.id
+            order by p.publish_after_days nulls last, p.publish_at, p.id
             offset ? limit ?
             """.trimIndent(),
             authorId, offset, limit,
@@ -229,10 +234,13 @@ class FeedRepository {
     fun deleteScheduled(authorId: UUID, postId: UUID): Boolean =
         Db.update("delete from posts where id = ? and author_id = ? and status = 'scheduled'", postId, authorId) == 1
 
-    /** 예약 시각을 기다리지 않고 바로 공개 (예약 발행과 같은 처리). 내 글이 아니거나 이미 발행됐으면 false */
+    /**
+     * 기다리지 않고 바로 공개. 본인이 살아서 올리는 것이므로 사후 글 표시는 뗀다 (생전 글이 된다).
+     * 내 글이 아니거나 이미 발행됐으면 false
+     */
     fun publishNow(authorId: UUID, postId: UUID): Boolean =
         Db.update(
-            "update posts set status = 'published', created_at = now() where id = ? and author_id = ? and status = 'scheduled'",
+            "update posts set status = 'published', is_posthumous = false, created_at = now() where id = ? and author_id = ? and status = 'scheduled'",
             postId, authorId,
         ) == 1
 
@@ -284,11 +292,14 @@ class FeedRepository {
 
 private const val RANDOM_POOL = 200
 
+/** 100년. V20 의 check 와 같게 */
+private const val MAX_PUBLISH_AFTER_DAYS = 36500
+
 /** 첫 `?` = viewerId (liked 서브쿼리). where 절 파라미터는 그 뒤에 온다. */
 private const val POST_SELECT = """
     select p.id, p.author_id, pr.display_name as author_name, pr.handle as author_handle,
            pr.avatar_url as author_avatar_url,
-           p.caption, p.image_urls, p.is_posthumous, p.status, p.publish_at,
+           p.caption, p.image_urls, p.is_posthumous, p.status, p.publish_at, p.publish_after_days,
            p.like_count, p.comment_count, p.created_at, p.archived_at is not null as archived, p.author_id = v.viewer as mine,
            exists(select 1 from post_likes pl where pl.post_id = p.id and pl.user_id = v.viewer) as liked,
            exists(select 1 from saves sv where sv.user_id = v.viewer and sv.kind = 'post' and sv.target_id = p.id) as saved
@@ -348,4 +359,5 @@ private fun ResultSet.toPost(source: String) = PostResponse(
     // 초가 0이어도 "...:00Z" 로 나오게 Instant 로 (OffsetDateTime 은 초를 빼서 앱이 못 읽는다)
     publishAt = getObject("publish_at", OffsetDateTime::class.java)
         ?.takeIf { getString("status") == "scheduled" }?.toInstant()?.toString(),
+    publishAfterDays = (getObject("publish_after_days") as Int?)?.takeIf { getString("status") == "scheduled" },
 )

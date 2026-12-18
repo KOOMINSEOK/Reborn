@@ -140,12 +140,13 @@ class ScheduledFeedViewModel(
 private fun PostDto.toScheduledItem() = ScheduledFeedItem(
     id = id,
     title = caption.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "사진 게시물",
-    scheduleLabel = scheduleLabel(publishAt, TimeZone.currentSystemDefault()),
+    scheduleLabel = scheduleLabel(publishAt, publishAfterDays, TimeZone.currentSystemDefault()),
     imageUrl = imageUrls.firstOrNull().toAbsoluteServerUrl(),
 )
 
-/** 서버 시각(UTC) → 이 폰의 날짜로 "2029/08/15 예약됨" */
-internal fun scheduleLabel(publishAt: String?, zone: TimeZone): String {
+/** "사망 후 7일 뒤 예약됨", 날짜로 예약했으면 서버 시각(UTC) → 이 폰의 날짜로 "2029/08/15 예약됨" */
+internal fun scheduleLabel(publishAt: String?, publishAfterDays: Int?, zone: TimeZone): String {
+    if (publishAfterDays != null) return "사망 후 ${publishAfterDays}일 뒤 예약됨"
     val date = publishAt?.let { runCatching { Instant.parse(it) }.getOrNull() }?.toLocalDateTime(zone)?.date ?: return "예약됨"
     return "${date.year}/${date.monthNumber.toString().padStart(2, '0')}/${date.dayOfMonth.toString().padStart(2, '0')} 예약됨"
 }

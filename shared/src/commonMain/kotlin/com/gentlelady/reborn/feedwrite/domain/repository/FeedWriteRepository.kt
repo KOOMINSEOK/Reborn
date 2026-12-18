@@ -7,7 +7,7 @@ interface FeedWriteRepository {
     suspend fun uploadImages(images: List<ByteArray>): List<String>
 
     /**
-     * 게시글을 만든다. [publishAt] 이 있으면 예약 발행. 실패 시 예외.
+     * 게시글을 만든다. [publishAt](날짜) 이나 [publishAfterDays](사망 확인 후 N일) 가 있으면 예약. 실패 시 예외.
      * [clientRequestId] 가 같으면 서버가 새 글을 만들지 않고 기존 글을 돌려준다 (재시도 중복 방지).
      */
     suspend fun createPost(
@@ -15,6 +15,7 @@ interface FeedWriteRepository {
         imageUrls: List<String>,
         isPosthumous: Boolean,
         publishAt: Instant?,
+        publishAfterDays: Int?,
         clientRequestId: String,
     )
 }

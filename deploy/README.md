@@ -37,6 +37,17 @@ gcloud scheduler jobs create http reborn-cleanup-uploads --location asia-northea
 매분 발행 작업이 서버를 깨우므로 실제로는 거의 계속 켜져 있다 — 요청 처리 시간만 과금이라 무료 한도 안.
 예약 발행이 1분 늦어도 되면 `*/5 * * * *` 로 바꿔 더 아낄 수 있다.
 
+## 사망 확인 처리 (사후 글 공개)
+
+사후 글은 작성자의 사망이 확인되기 전에는 공개되지 않는다. 확인 절차를 마친 뒤 운영자가 직접 부른다.
+부른 시각부터 "사망 후 N일" 을 센다. 핸들을 한 번 더 확인할 것 — 취소해도 이미 공개된 글은 되돌아오지 않는다.
+
+```powershell
+$url = '<배포 주소>'; $secret = '<server/.env 의 INTERNAL_SECRET>'
+Invoke-RestMethod -Method Post   "$url/internal/deceased/<핸들>" -Headers @{ 'X-Internal-Secret' = $secret }   # 확인
+Invoke-RestMethod -Method Delete "$url/internal/deceased/<핸들>" -Headers @{ 'X-Internal-Secret' = $secret }   # 잘못 눌렀을 때 취소
+```
+
 ## 앱을 배포 서버에 붙이기
 
 `local.properties` 에 한 줄 (비우면 다시 내 PC 서버 `10.0.2.2:8080`):
