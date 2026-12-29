@@ -4,13 +4,18 @@ import com.gentlelady.reborn.core.designsystem.components.rememberImeSafeText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import com.gentlelady.reborn.core.theme.RebornDividerGray
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -35,7 +40,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.gentlelady.reborn.core.designsystem.dashedBorder
 import com.gentlelady.reborn.core.platform.AudioRecorderController
 import com.gentlelady.reborn.core.platform.rememberAudioRecorder
 import com.gentlelady.reborn.core.platform.rememberCameraImagePicker
@@ -43,7 +47,6 @@ import com.gentlelady.reborn.core.platform.rememberFileImagePicker
 import com.gentlelady.reborn.core.platform.rememberGalleryImagePicker
 import com.gentlelady.reborn.core.theme.RebornCobaltBlue
 import com.gentlelady.reborn.core.theme.RebornDangerRed
-import com.gentlelady.reborn.core.theme.RebornInputBorderGray
 import com.gentlelady.reborn.core.theme.RebornLightBlueBg
 import com.gentlelady.reborn.core.theme.RebornSlateGray
 import com.gentlelady.reborn.feedwrite.presentation.FeedWriteIntent
@@ -67,7 +70,9 @@ fun PostWriteScreen(
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val caption = state.caption
+    var active by remember { mutableStateOf(0) }
+    var cursor by remember { mutableStateOf(state.paragraphs.first().length) }
+    var pendingFocus by remember { mutableStateOf<Int?>(null) }
     val images = state.images
     var hasRecording by remember { mutableStateOf(false) }
     var recordedSeconds by remember { mutableStateOf(0) }
@@ -75,7 +80,12 @@ fun PostWriteScreen(
     var showRecordSheet by remember { mutableStateOf(false) }
 
     val audioRecorder = rememberAudioRecorder()
-    val addImage: (ByteArray) -> Unit = { jpeg -> onIntent(FeedWriteIntent.AddImage(jpeg)) }
+    val addImage: (ByteArray) -> Unit = { jpeg ->
+        if (images.size < MAX_POST_IMAGES) {
+            pendingFocus = active + 1
+            onIntent(FeedWriteIntent.AddImage(jpeg, active, cursor))
+        }
+    }
     val launchGalleryPicker = rememberGalleryImagePicker(onImagePicked = addImage)
     val launchCameraPicker = rememberCameraImagePicker(onImagePicked = addImage)
     val launchFilePicker = rememberFileImagePicker(onImagePicked = addImage)
@@ -114,27 +124,83 @@ fun PostWriteScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding).imePadding()
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (caption.isEmpty()) {
-                    Text(
-                        text = "어떤 메시지를 남기고 싶나요?\n당신의 의미 있는 이야기를 남겨보세요.",
-                        fontSize = 16.sp,
-                        color = RebornSlateGray,
-                        lineHeight = 24.sp
-                    )
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                state.paragraphs.forEachIndexed { index, text ->
+                    key(images.size, index) {
+                        val requester = remember { FocusRequester() }
+                        val (field, change) = rememberImeSafeText(text, {
+                            onIntent(FeedWriteIntent.ChangeCaption(it, index))
+                        })
+                        Box(Modifier.fillMaxWidth()) {
+                            if (field.text.isEmpty()) {
+                                Text(
+                                    when {
+                                        images.isEmpty() -> "어떤 메시지를 남기고 싶나요?\n당신의 의미 있는 이야기를 남겨보세요."
+                                        index == images.size -> "이어서 글을 써보세요."
+                                        else -> "글 입력"
+                                    },
+                                    color = RebornSlateGray, fontSize = 16.sp, lineHeight = 26.sp
+                                )
+                            }
+                            BasicTextField(
+                                value = field,
+                                onValueChange = {
+                                    change(it)
+                                    active = index
+                                    cursor = it.selection.min
+                                },
+                                readOnly = state.isSubmitting,
+                                textStyle = TextStyle(fontSize = 16.sp, color = Color.Black, lineHeight = 26.sp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = if (images.isEmpty()) 180.dp else 40.dp)
+                                    .focusRequester(requester).onFocusChanged {
+                                        if (it.isFocused) {
+                                            active = index
+                                            cursor = field.selection.min
+                                        }
+                                    }
+                            )
+                        }
+                        LaunchedEffect(Unit) {
+                            if (pendingFocus == index) {
+                                requester.requestFocus()
+                                change(field.copy(selection = TextRange.Zero))
+                                active = index
+                                cursor = 0
+                                pendingFocus = null
+                            }
+                        }
+                    }
+                    images.getOrNull(index)?.let { image ->
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
+                            AsyncImage(
+                                model = image, contentDescription = "본문 사진",
+                                contentScale = ContentScale.FillWidth,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            )
+                            IconButton(
+                                onClick = {
+                                    active = index
+                                    cursor = text.length
+                                    onIntent(FeedWriteIntent.RemoveImage(index))
+                                },
+                                enabled = !state.isSubmitting,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                    .size(36.dp).background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                            ) {
+                                Icon(Icons.Filled.Close, "사진 삭제", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                 }
-                val (imeText, onImeText) = rememberImeSafeText(caption, { onIntent(FeedWriteIntent.ChangeCaption(it)) })
-                BasicTextField(
-                    value = imeText,
-                    onValueChange = onImeText,
-                    textStyle = TextStyle(fontSize = 16.sp, color = Color.Black, lineHeight = 24.sp),
-                    modifier = Modifier.fillMaxSize()
-                )
+                Spacer(Modifier.height(48.dp))
             }
 
             state.submitError?.let { message ->
@@ -158,75 +224,18 @@ fun PostWriteScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (images.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .dashedBorder(color = RebornInputBorderGray, cornerRadius = 16.dp)
-                        .clickable { showAttachSheet = true },
-                    contentAlignment = Alignment.Center
+            HorizontalDivider(color = RebornDividerGray)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { showAttachSheet = true },
+                    enabled = images.size < MAX_POST_IMAGES && !state.isSubmitting,
+                    colors = ButtonDefaults.textButtonColors(contentColor = RebornCobaltBlue)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.Image,
-                            contentDescription = null,
-                            tint = RebornSlateGray,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "사진/비디오 추가", fontSize = 13.sp, color = RebornSlateGray)
-                    }
+                    Icon(Icons.Filled.Image, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("사진 삽입  " + images.size + "/$MAX_POST_IMAGES")
                 }
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(images) { index, image ->
-                        Box(modifier = Modifier.size(84.dp).clip(RoundedCornerShape(12.dp))) {
-                            AsyncImage(
-                                model = image,
-                                contentDescription = "첨부 사진",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            IconButton(
-                                onClick = { onIntent(FeedWriteIntent.RemoveImage(index)) },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(20.dp)
-                                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "사진 삭제",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
-                        }
-                    }
-                    if (images.size < MAX_POST_IMAGES) item {
-                        Box(
-                            modifier = Modifier
-                                .size(84.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .dashedBorder(color = RebornInputBorderGray, cornerRadius = 12.dp)
-                                .clickable { showAttachSheet = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(imageVector = Icons.Filled.Add, contentDescription = "사진 추가", tint = RebornSlateGray)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showAttachSheet = true }) {
-                    Icon(imageVector = Icons.Filled.Image, contentDescription = "사진/비디오 추가", tint = Color.Black)
-                }
+                Spacer(Modifier.weight(1f))
                 IconButton(onClick = { showRecordSheet = true }) {
                     Icon(imageVector = Icons.Filled.Mic, contentDescription = "음성 녹음", tint = Color.Black)
                 }
@@ -318,7 +327,7 @@ private fun AttachSourceSheet(
             AttachSourceRow(icon = Icons.Filled.CameraAlt, label = "카메라", onClick = onPickFromCamera)
             AttachSourceRow(icon = Icons.Filled.PhotoLibrary, label = "사진 보관함", onClick = onPickFromGallery)
             AttachSourceRow(icon = Icons.Filled.Description, label = "파일 선택", onClick = onPickFile)
-            HorizontalDivider(thickness = 8.dp, color = Color(0xFFF5F5F5))
+            HorizontalDivider(thickness = 8.dp, color = RebornDividerGray)
             AttachSourceRow(label = "취소", onClick = onDismiss, isCancel = true)
         }
     }
@@ -391,7 +400,7 @@ private fun VoiceRecordSheet(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFEF4444))
+                        .background(RebornDangerRed)
                 ) {
                     Icon(
                         imageVector = if (recorder.isRecording) Icons.Filled.Stop else Icons.Filled.Mic,

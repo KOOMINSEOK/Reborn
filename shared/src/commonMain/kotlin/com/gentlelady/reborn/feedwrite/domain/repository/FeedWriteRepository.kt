@@ -17,6 +17,7 @@ interface FeedWriteRepository {
         publishAt: Instant?,
         publishAfterDays: Int?,
         clientRequestId: String,
+        paragraphs: List<String>,
     )
 }
 

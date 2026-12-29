@@ -17,21 +17,45 @@ object FeedWriteReducer {
             val ids = state.selectedFollowerIds
             state.copy(selectedFollowerIds = if (intent.id in ids) ids - intent.id else ids + intent.id)
         }
-        is FeedWriteIntent.ChangeCaption ->
-            state.copy(caption = intent.caption, requestId = newRequestId(), submitError = null)
-        is FeedWriteIntent.AddImage ->
-            if (state.images.size >= MAX_POST_IMAGES) state
+        is FeedWriteIntent.ChangeCaption -> {
+            if (intent.index !in state.paragraphs.indices) state
             else state.copy(
-                images = state.images + intent.jpeg,
+                paragraphs = state.paragraphs.mapIndexed { i, text -> if (i == intent.index) intent.caption else text },
+                requestId = newRequestId(),
+                submitError = null,
+            )
+        }
+        is FeedWriteIntent.AddImage -> {
+            val i = intent.index ?: state.paragraphs.lastIndex
+            if (state.images.size >= MAX_POST_IMAGES || i !in state.paragraphs.indices) state
+            else {
+                val text = state.paragraphs[i]
+                val cut = (intent.offset ?: text.length).coerceIn(0, text.length)
+                state.copy(
+                    paragraphs = state.paragraphs.toMutableList().apply {
+                        set(i, text.take(cut))
+                        add(i + 1, text.drop(cut))
+                    },
+                    images = state.images.toMutableList().apply { add(i, intent.jpeg) },
+                    uploadedImageUrls = null,
+                    requestId = newRequestId(),
+                    submitError = null,
+                )
+            }
+        }
+        is FeedWriteIntent.RemoveImage -> {
+            val i = intent.index
+            if (i !in state.images.indices) state
+            else state.copy(
+                paragraphs = state.paragraphs.toMutableList().apply {
+                    set(i, get(i) + removeAt(i + 1))
+                },
+                images = state.images.filterIndexed { index, _ -> index != i },
                 uploadedImageUrls = null,
                 requestId = newRequestId(),
                 submitError = null,
             )
-        is FeedWriteIntent.RemoveImage -> state.copy(
-            images = state.images.filterIndexed { i, _ -> i != intent.index },
-            uploadedImageUrls = null,
-            requestId = newRequestId(),
-        )
+        }
         is FeedWriteIntent.Submit -> state
     }
 

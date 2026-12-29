@@ -7,6 +7,7 @@ data class CreatePostRequest(
     val caption: String = "",
     /** POST /uploads 로 받은 imageUrl 들. 순서 = 표시 순서, 최대 10장. */
     val imageUrls: List<String> = emptyList(),
+    val paragraphs: List<String> = emptyList(),
     /** false=생전, true=생후. */
     val isPosthumous: Boolean = false,
     /** ISO-8601. 지정하면 status=scheduled. 사후 글이면 이 날이 지나고 사망도 확인돼야 공개된다. */
@@ -26,6 +27,7 @@ data class PostResponse(
     val authorAvatarUrl: String? = null,
     val caption: String,
     val imageUrls: List<String> = emptyList(),
+    val paragraphs: List<String> = emptyList(),
     val isPosthumous: Boolean,
     val status: String,
     val likeCount: Int,

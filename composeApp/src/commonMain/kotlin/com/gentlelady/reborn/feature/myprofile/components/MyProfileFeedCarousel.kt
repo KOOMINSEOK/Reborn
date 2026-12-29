@@ -1,5 +1,9 @@
 package com.gentlelady.reborn.feature.myprofile.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
+import com.gentlelady.reborn.core.designsystem.PostCard.PostReader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -117,8 +121,11 @@ private fun CarouselCardItem(
     item: MyProfileFeedItem,
     modifier: Modifier = Modifier
 ) {
+    val reading = remember(item.id) { mutableStateOf(false) }
+    val post = item.post
+    if (reading.value && post != null) PostReader(post) { reading.value = false }
     Card(
-        modifier = modifier
+        modifier = modifier.clickable(enabled = post != null) { reading.value = true }
             .aspectRatio(1f), // 💡 유입된 가로폭(60%)에 맞춰 세로 높이도 똑같이 1:1 비율로 동적 스케일 다운
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),

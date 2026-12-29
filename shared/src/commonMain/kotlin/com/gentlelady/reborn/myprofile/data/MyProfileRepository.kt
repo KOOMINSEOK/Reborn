@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.myprofile.data
 
+import com.gentlelady.reborn.core.network.dto.toHomePost
 import com.gentlelady.reborn.core.network.ImageUploader
 import com.gentlelady.reborn.core.network.RebornApi
 import com.gentlelady.reborn.core.network.dto.MyProfileDto
@@ -45,6 +46,7 @@ class MyProfileRepositoryImpl(
 private fun PostDto.toFeedItem(): MyProfileFeedItem {
     val lines = caption.trim().lines().filter { it.isNotBlank() }
     return MyProfileFeedItem(
+        post = toHomePost(),
         id = id,
         title = lines.firstOrNull() ?: createdAt.take(10),
         subtitle = lines.drop(1).joinToString(" ").ifBlank { createdAt.take(10) },
