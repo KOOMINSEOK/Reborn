@@ -4,7 +4,7 @@ import com.gentlelady.reborn.core.auth.CurrentUserIdUseCase
 import com.gentlelady.reborn.core.auth.Session
 import com.gentlelady.reborn.core.auth.SessionStore
 import com.gentlelady.reborn.core.network.dto.MyProfileDto
-import com.gentlelady.reborn.data.MockDataSource
+import com.gentlelady.reborn.data.ProfileMockData
 import com.gentlelady.reborn.myprofile.data.MyProfileRepository
 import com.gentlelady.reborn.myprofile.domain.model.MyProfileFeedItem
 import com.gentlelady.reborn.myprofile.domain.usecase.UpdateAvatarUseCase
@@ -76,7 +76,8 @@ class MyProfileViewModelTest {
         runCurrent()
 
         assertNull(vm.state.value.myUserId)
-        assertEquals(MockDataSource.myProfileFeeds, vm.state.value.feeds) // 이전 계정 글이 아니라 둘러보기 목업
+        vm.state.value.feeds.forEach { assertEquals(it.id, it.post?.id) }
+        assertEquals(ProfileMockData.myProfileFeeds, vm.state.value.feeds) // 이전 계정 글이 아니라 둘러보기 목업
     }
 
     @Test
