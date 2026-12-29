@@ -27,5 +27,8 @@ class FeedRoutesTest {
         assertEquals(HttpStatusCode.Unauthorized, client.get("/blocks").status)
         assertEquals(HttpStatusCode.Unauthorized, client.post("/posts/$id/like").status)
         assertEquals(HttpStatusCode.Unauthorized, client.get("/posts/$id/comments").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/me/scheduled").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("/me/scheduled/$id").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/me/scheduled/$id/publish").status)
     }
 }

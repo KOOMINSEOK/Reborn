@@ -122,7 +122,7 @@ object SeedRunner {
             Db.update(
                 """
                 insert into posts (id, author_id, caption, is_posthumous, status, publish_at)
-                values (?, ?, ?, true, 'scheduled', ?)
+                values (?, ?, ?, false, 'scheduled', ?) -- 사후 글이면 사망 확인 전엔 발행되지 않는다
                 on conflict (id) do nothing
                 """.trimIndent(),
                 s.id, SeedData.userIdByName.getValue(s.authorName), s.caption,

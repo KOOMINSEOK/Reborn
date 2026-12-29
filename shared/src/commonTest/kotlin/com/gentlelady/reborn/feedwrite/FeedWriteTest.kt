@@ -12,6 +12,7 @@ import com.gentlelady.reborn.feedwrite.presentation.FeedWriteResult
 import com.gentlelady.reborn.feedwrite.presentation.FeedWriteState
 import com.gentlelady.reborn.feedwrite.presentation.MAX_POST_IMAGES
 import com.gentlelady.reborn.feedwrite.presentation.ScheduleOption
+import com.gentlelady.reborn.feedwrite.presentation.publishAfterDays
 import com.gentlelady.reborn.feedwrite.presentation.publishAt
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -79,7 +80,7 @@ class FeedWriteTest {
 
         val repo = FeedWriteRepositoryImpl(api, ImageUploader(api))
         val uploaded = repo.uploadImages(images)
-        repo.createPost("안녕", uploaded, isPosthumous = true, publishAt = at, clientRequestId = "req-1")
+        repo.createPost("안녕", uploaded, isPosthumous = true, publishAt = at, publishAfterDays = null, clientRequestId = "req-1")
 
         assertEquals(3, puts.size)
         // 업로드 URL n 에는 n 번째로 발급받은 이미지가 올라가야 하고, 글에는 사진 순서대로 imageUrl 이 들어간다
@@ -105,7 +106,8 @@ class FeedWriteTest {
                 return images.indices.map { "https://img/$it.jpg" }
             }
             override suspend fun createPost(
-                caption: String, imageUrls: List<String>, isPosthumous: Boolean, publishAt: Instant?, clientRequestId: String,
+                caption: String, imageUrls: List<String>, isPosthumous: Boolean, publishAt: Instant?, publishAfterDays: Int?,
+                clientRequestId: String,
             ) {
                 requestIds += clientRequestId
                 if (postAttempts++ == 0) error("응답 유실")
@@ -116,7 +118,7 @@ class FeedWriteTest {
 
         suspend fun submit() = FeedWriteReducer.reduce(
             state,
-            useCase(state.caption, state.images, state.uploadedImageUrls, false, null, state.requestId),
+            useCase(state.caption, state.images, state.uploadedImageUrls, false, null, null, state.requestId),
         )
         state = submit()
         assertEquals(listOf("https://img/0.jpg"), state.uploadedImageUrls)
@@ -155,18 +157,17 @@ class FeedWriteTest {
     }
 
     @Test
-    fun publishAtFollowsScheduleAndIsNullForLivingPosts() {
-        val now = Instant.parse("2026-10-20T03:00:00Z")
+    fun posthumousScheduleCountsFromDeathUnlessADateIsPicked() {
         val utc = TimeZone.UTC
-        assertNull(FeedWriteState().publishAt(FeedPostType.LIVING, now, utc))
-        assertEquals(
-            Instant.parse("2026-10-21T03:00:00Z"),
-            FeedWriteState(scheduleOption = ScheduleOption.ONE_DAY).publishAt(FeedPostType.POSTHUMOUS, now, utc),
-        )
-        assertEquals(
-            Instant.parse("2026-12-25T00:00:00Z"),
-            FeedWriteState(scheduleOption = ScheduleOption.CUSTOM, customDate = LocalDate(2026, 12, 25))
-                .publishAt(FeedPostType.POSTHUMOUS, now, utc),
-        )
+        fun FeedWriteState.schedule(type: FeedPostType) = publishAfterDays(type) to publishAt(type, utc)
+        val custom = FeedWriteState(scheduleOption = ScheduleOption.CUSTOM)
+        val picked = custom.copy(customDate = LocalDate(2026, 12, 25))
+
+        assertEquals(null to null, picked.schedule(FeedPostType.LIVING)) // 생전 글은 바로 공개
+        assertEquals(1 to null, FeedWriteState(scheduleOption = ScheduleOption.ONE_DAY).schedule(FeedPostType.POSTHUMOUS))
+        assertEquals(null to Instant.parse("2026-12-25T00:00:00Z"), picked.schedule(FeedPostType.POSTHUMOUS))
+        assertEquals(7 to null, custom.schedule(FeedPostType.POSTHUMOUS)) // 날짜를 안 골랐어도 시점 없이 보내지 않는다
+        // 날짜를 골랐다가 다른 항목으로 바꾸면 날짜는 쓰지 않는다
+        assertEquals(30 to null, picked.copy(scheduleOption = ScheduleOption.THIRTY_DAYS).schedule(FeedPostType.POSTHUMOUS))
     }
 }

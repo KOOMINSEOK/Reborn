@@ -19,6 +19,7 @@ class CreatePostUseCase(
         uploadedImageUrls: List<String>?,
         isPosthumous: Boolean,
         publishAt: Instant?,
+        publishAfterDays: Int?,
         requestId: String,
     ): FeedWriteResult {
         if (caption.isBlank() && images.isEmpty()) return FeedWriteResult.SubmitFailed(EMPTY_POST_MESSAGE)
@@ -32,7 +33,7 @@ class CreatePostUseCase(
         }
 
         return try {
-            repository.createPost(caption.trim(), imageUrls, isPosthumous, publishAt, requestId)
+            repository.createPost(caption.trim(), imageUrls, isPosthumous, publishAt, publishAfterDays, requestId)
             FeedWriteResult.Submitted
         } catch (e: CancellationException) {
             throw e

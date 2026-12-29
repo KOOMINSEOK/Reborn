@@ -23,6 +23,7 @@ class FeedWriteRepositoryImpl(
         imageUrls: List<String>,
         isPosthumous: Boolean,
         publishAt: Instant?,
+        publishAfterDays: Int?,
         clientRequestId: String,
     ) {
         try {
@@ -32,6 +33,7 @@ class FeedWriteRepositoryImpl(
                     imageUrls = imageUrls,
                     isPosthumous = isPosthumous,
                     publishAt = publishAt?.toString(),
+                    publishAfterDays = publishAfterDays,
                     clientRequestId = clientRequestId,
                 )
             )

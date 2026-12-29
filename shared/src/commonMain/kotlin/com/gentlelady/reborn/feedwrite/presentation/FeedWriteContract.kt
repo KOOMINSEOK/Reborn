@@ -1,21 +1,20 @@
 package com.gentlelady.reborn.feedwrite.presentation
 
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 enum class FeedPostType { LIVING, POSTHUMOUS }
 
-enum class ScheduleOption(val label: String) {
-    ONE_DAY("1일 후"),
-    ONE_WEEK("1주 후"),
-    THIRTY_DAYS("30일 후"),
-    CUSTOM("사용자 지정")
+/** 사후 글 공개 시점. [afterDays] = 사망이 확인되고 며칠 뒤 (CUSTOM 은 날짜를 직접 고른다) */
+enum class ScheduleOption(val label: String, val afterDays: Int?) {
+    ONE_DAY("1일 후", 1),
+    ONE_WEEK("1주 후", 7),
+    THIRTY_DAYS("30일 후", 30),
+    CUSTOM("사용자 지정", null)
 }
 
 enum class PostVisibility(val label: String) {
@@ -67,15 +66,15 @@ data class FeedWriteState(
 @OptIn(ExperimentalUuidApi::class)
 internal fun newRequestId(): String = Uuid.random().toString()
 
-/** 사후 게시글의 공개(발행) 시각. 생전 게시글은 즉시 발행이라 null. */
-fun FeedWriteState.publishAt(type: FeedPostType, now: Instant, zone: TimeZone): Instant? {
-    if (type == FeedPostType.LIVING) return null
-    return when (scheduleOption) {
-        ScheduleOption.ONE_DAY -> now.plus(1, DateTimeUnit.DAY, zone)
-        ScheduleOption.ONE_WEEK -> now.plus(7, DateTimeUnit.DAY, zone)
-        ScheduleOption.THIRTY_DAYS -> now.plus(30, DateTimeUnit.DAY, zone)
-        ScheduleOption.CUSTOM -> customDate?.atStartOfDayIn(zone) ?: now.plus(7, DateTimeUnit.DAY, zone)
-    }
+/** 사후 글을 직접 고른 날짜에 공개. 그날이 지나도 사망이 확인되기 전엔 서버가 공개하지 않는다. */
+fun FeedWriteState.publishAt(type: FeedPostType, zone: TimeZone): Instant? =
+    if (type == FeedPostType.POSTHUMOUS && scheduleOption == ScheduleOption.CUSTOM) customDate?.atStartOfDayIn(zone) else null
+
+/** 사후 글을 사망 확인 후 며칠 뒤에 공개할지. 날짜를 고르지 않은 "사용자 지정" 은 1주 뒤. 생전 글은 null (즉시 공개). */
+fun FeedWriteState.publishAfterDays(type: FeedPostType): Int? = when {
+    type == FeedPostType.LIVING -> null
+    scheduleOption == ScheduleOption.CUSTOM && customDate != null -> null
+    else -> scheduleOption.afterDays ?: ScheduleOption.ONE_WEEK.afterDays
 }
 
 sealed interface FeedWriteIntent {

@@ -338,7 +338,6 @@ object MockDataSource {
     val posthumousFeedCount = 5
     val followersCount = 248
     val followingCount = 91
-    val scheduledFeedCount = 3
 
     val myProfileFeeds = listOf(
         MyProfileFeedItem(

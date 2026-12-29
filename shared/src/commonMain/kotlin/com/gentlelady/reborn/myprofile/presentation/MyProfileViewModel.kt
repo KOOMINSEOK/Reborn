@@ -149,7 +149,6 @@ class MyProfileViewModel(
                 followersCount = MockDataSource.followersCount,
                 followingCount = MockDataSource.followingCount,
                 feeds = MockDataSource.myProfileFeeds,
-                scheduledFeedCount = MockDataSource.scheduledFeedCount,
                 isLoading = false
             )
         }

@@ -193,6 +193,13 @@ class RebornApi(
 
     suspend fun archivedPosts(offset: Int = 0): FeedDto = client.get("me/archive") { parameter("offset", offset) }.body()
 
+    /** 내 예약 글 (먼저 공개될 순) */
+    suspend fun scheduledPosts(offset: Int = 0): FeedDto = client.get("me/scheduled") { parameter("offset", offset) }.body()
+
+    /** 예약 글 삭제 / 지금 올리기. 그 사이 발행됐으면 404 */
+    suspend fun deleteScheduledPost(postId: String) { client.delete("me/scheduled/$postId") }
+    suspend fun publishScheduledPost(postId: String) { client.post("me/scheduled/$postId/publish") }
+
     /**
      * 페이지를 끝까지 이어 받는다 (관리 화면 — 저장·보관 목록은 한 화면에 다 보여 준다).
      * ponytail: 최대 [MAX_ALL_PAGES] 페이지(약 3천 개). 그보다 많이 쌓이면 화면에 무한 스크롤로.

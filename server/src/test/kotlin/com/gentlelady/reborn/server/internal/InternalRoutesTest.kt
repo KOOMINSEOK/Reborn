@@ -1,6 +1,7 @@
 package com.gentlelady.reborn.server.internal
 
 import com.gentlelady.reborn.server.module
+import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.http.HttpStatusCode
@@ -21,6 +22,13 @@ class InternalRoutesTest {
         application { module() }
         val response = client.post("/internal/publish-due") { header("X-Internal-Secret", "nope") }
         assertEquals(HttpStatusCode.Forbidden, response.status)
+    }
+
+    @Test
+    fun deceasedRequiresSecret() = testApplication {
+        application { module() }
+        assertEquals(HttpStatusCode.Forbidden, client.post("/internal/deceased/someone").status)
+        assertEquals(HttpStatusCode.Forbidden, client.delete("/internal/deceased/someone").status)
     }
 
     @Test
