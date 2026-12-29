@@ -26,6 +26,7 @@ data class CreateGuestbookDto(val message: String)
 data class CreatePostDto(
     val caption: String,
     val imageUrls: List<String>,
+    val paragraphs: List<String> = emptyList(),
     val isPosthumous: Boolean,
     val publishAt: String? = null,
     val publishAfterDays: Int? = null,

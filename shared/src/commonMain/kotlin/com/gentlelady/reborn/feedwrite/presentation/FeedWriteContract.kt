@@ -42,7 +42,8 @@ val MOCK_RECOMMENDED_FOLLOWERS = listOf(
 const val MAX_POST_IMAGES = 10
 
 data class FeedWriteState(
-    val caption: String = "",
+    /** 사진 i는 문단 i와 i+1 사이에 놓인다. 빈 문단도 위치를 보존한다. */
+    val paragraphs: List<String> = listOf(""),
     /** 첨부 사진(JPEG 바이트). 순서 = 게시글 표시 순서. */
     val images: List<ByteArray> = emptyList(),
     val scheduleOption: ScheduleOption = ScheduleOption.ONE_WEEK,
@@ -61,7 +62,9 @@ data class FeedWriteState(
     val submitError: String? = null,
     /** true 가 되면 화면이 작성 플로우를 닫는다. */
     val isSubmitted: Boolean = false,
-)
+) {
+    val caption: String get() = paragraphs.joinToString("\n")
+}
 
 @OptIn(ExperimentalUuidApi::class)
 internal fun newRequestId(): String = Uuid.random().toString()
@@ -82,8 +85,8 @@ sealed interface FeedWriteIntent {
     data class SelectCustomDate(val date: LocalDate) : FeedWriteIntent
     data class SelectVisibility(val visibility: PostVisibility) : FeedWriteIntent
     data class ToggleFollower(val id: String) : FeedWriteIntent
-    data class ChangeCaption(val caption: String) : FeedWriteIntent
-    data class AddImage(val jpeg: ByteArray) : FeedWriteIntent
+    data class ChangeCaption(val caption: String, val index: Int = 0) : FeedWriteIntent
+    data class AddImage(val jpeg: ByteArray, val index: Int? = null, val offset: Int? = null) : FeedWriteIntent
     data class RemoveImage(val index: Int) : FeedWriteIntent
     data class Submit(val type: FeedPostType) : FeedWriteIntent
 }

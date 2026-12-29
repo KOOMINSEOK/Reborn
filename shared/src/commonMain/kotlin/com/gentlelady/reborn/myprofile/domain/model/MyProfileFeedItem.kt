@@ -12,4 +12,5 @@ data class MyProfileFeedItem(
     val comments: Int = 0,
     /** 서버 글의 첫 사진. 있으면 [thumbnail] 보다 우선 */
     val imageUrl: String? = null,
+    val post: com.gentlelady.reborn.home.domain.model.HomePost? = null,
 )

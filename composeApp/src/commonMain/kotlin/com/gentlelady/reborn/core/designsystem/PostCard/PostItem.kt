@@ -1,5 +1,11 @@
 package com.gentlelady.reborn.core.designsystem.PostCard // 대문자 'C'로 정정
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import com.gentlelady.reborn.core.theme.RebornCobaltBlue
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +32,8 @@ fun PostItem(
     /** 내 글을 보관함으로. null 이면 ··· 메뉴 없음 (남의 글·목업) */
     onArchiveClick: (() -> Unit)? = null
 ) {
+    val reading = remember(post.id) { mutableStateOf(false) }
+    if (reading.value) PostReader(post) { reading.value = false }
     RebornCard(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         contentPadding = 0.dp
@@ -40,9 +48,14 @@ fun PostItem(
         if (post.isPosthumous) {
             PosthumousBanner()
         }
-        PostImageArea(post = post)
+        if (post.imageUrls.isNotEmpty() || post.contentImageUrl != null) {
+            PostImageArea(post, Modifier.clickable { reading.value = true })
+        }
         PostActionRow(post = post, onLikeClick = onLikeClick, onCommentClick = onCommentClick, onSaveClick = onSaveClick)
-        PostCaption(post = post, modifier = Modifier.padding(bottom = 12.dp))
+        if (post.caption.isNotBlank()) PostCaption(post = post)
+        TextButton(onClick = { reading.value = true }, modifier = Modifier.padding(horizontal = 6.dp)) {
+            Text("전체 보기", color = RebornCobaltBlue)
+        }
     }
 }
 

@@ -114,6 +114,10 @@ class FeedRepository {
         }
 
     fun createPost(authorId: UUID, req: CreatePostRequest): PostResponse {
+        require(req.paragraphs.isEmpty() || (
+            req.paragraphs.size == req.imageUrls.size + 1 &&
+                req.paragraphs.joinToString("\n").trim() == req.caption
+        )) { "사진과 본문 순서가 맞지 않습니다." }
         val publishAt = req.publishAt?.let {
             runCatching { OffsetDateTime.parse(it) }
                 .getOrElse { throw IllegalArgumentException("publishAt must be ISO-8601") }
@@ -127,12 +131,12 @@ class FeedRepository {
         val requestId = req.clientRequestId?.let(UUID::fromString) // 형식 오류 → IllegalArgumentException → 400
         val id = Db.queryFirst(
             """
-            insert into posts (author_id, caption, image_urls, is_posthumous, status, publish_at, publish_after_days, client_request_id)
-            values (?, ?, ?, ?, ?, ?, ?::int, ?)
+            insert into posts (author_id, caption, image_urls, paragraphs, is_posthumous, status, publish_at, publish_after_days, client_request_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?::int, ?)
             on conflict (author_id, client_request_id) where client_request_id is not null do nothing
             returning id
             """.trimIndent(),
-            authorId, req.caption, req.imageUrls.toTypedArray(), req.isPosthumous, status, publishAt, afterDays, requestId,
+            authorId, req.caption, req.imageUrls.toTypedArray(), req.paragraphs.toTypedArray(), req.isPosthumous, status, publishAt, afterDays, requestId,
         ) { it.getString("id") }
             // 충돌 = 같은 키로 이미 만든 글이 있음 (응답 유실 후 재시도) → 그 글을 돌려준다
             ?: requestId?.let { existingPostId(authorId, it) }
@@ -299,7 +303,7 @@ private const val MAX_PUBLISH_AFTER_DAYS = 36500
 private const val POST_SELECT = """
     select p.id, p.author_id, pr.display_name as author_name, pr.handle as author_handle,
            pr.avatar_url as author_avatar_url,
-           p.caption, p.image_urls, p.is_posthumous, p.status, p.publish_at, p.publish_after_days,
+           p.caption, p.image_urls, p.paragraphs, p.is_posthumous, p.status, p.publish_at, p.publish_after_days,
            p.like_count, p.comment_count, p.created_at, p.archived_at is not null as archived, p.author_id = v.viewer as mine,
            exists(select 1 from post_likes pl where pl.post_id = p.id and pl.user_id = v.viewer) as liked,
            exists(select 1 from saves sv where sv.user_id = v.viewer and sv.kind = 'post' and sv.target_id = p.id) as saved
@@ -346,6 +350,7 @@ private fun ResultSet.toPost(source: String) = PostResponse(
     authorAvatarUrl = getString("author_avatar_url"),
     caption = getString("caption"),
     imageUrls = getStringList("image_urls"),
+    paragraphs = getStringList("paragraphs"),
     isPosthumous = getBoolean("is_posthumous"),
     status = getString("status"),
     likeCount = getInt("like_count"),

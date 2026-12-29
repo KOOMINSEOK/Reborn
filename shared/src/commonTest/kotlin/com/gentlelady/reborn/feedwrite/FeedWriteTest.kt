@@ -26,6 +26,8 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -45,6 +47,7 @@ class FeedWriteTest {
 
     @Test
     fun uploadsEveryImageThenCreatesPostWithUrlsInOrder() = runTest {
+        val lock = Mutex()
         var uploadSeq = 0
         val puts = mutableListOf<Pair<String, ByteArray>>()
         var postBody: String? = null
@@ -52,11 +55,12 @@ class FeedWriteTest {
         val engine = MockEngine { req ->
             when {
                 req.method == HttpMethod.Post && req.url.encodedPath.endsWith("/uploads") -> {
-                    val n = uploadSeq++
+                    val n = lock.withLock { uploadSeq++ }
                     respond("""{"uploadUrl":"https://storage.test/put/$n","imageUrl":"https://storage.test/img/$n.jpg"}""", headers = json)
                 }
                 req.method == HttpMethod.Put -> {
-                    puts += req.url.toString() to req.body.toByteArray()
+                    val entry = req.url.toString() to req.body.toByteArray()
+                    lock.withLock { puts += entry }
                     respond("{}", headers = json)
                 }
                 req.method == HttpMethod.Post && req.url.encodedPath.endsWith("/posts") -> {
@@ -80,12 +84,17 @@ class FeedWriteTest {
 
         val repo = FeedWriteRepositoryImpl(api, ImageUploader(api))
         val uploaded = repo.uploadImages(images)
-        repo.createPost("안녕", uploaded, isPosthumous = true, publishAt = at, publishAfterDays = null, clientRequestId = "req-1")
+        val parts = listOf("첫 문단", "", "마지막 문단", "")
+        repo.createPost(
+            parts.joinToString("\n").trim(), uploaded, isPosthumous = true, publishAt = at,
+            publishAfterDays = null, clientRequestId = "req-1", paragraphs = parts,
+        )
 
         assertEquals(3, puts.size)
         // 업로드 URL n 에는 n 번째로 발급받은 이미지가 올라가야 하고, 글에는 사진 순서대로 imageUrl 이 들어간다
         val body = Json.parseToJsonElement(postBody!!).jsonObject
         val urls = body.getValue("imageUrls").jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(parts, body.getValue("paragraphs").jsonArray.map { it.jsonPrimitive.content })
         assertEquals(3, urls.size)
         urls.forEachIndexed { i, url ->
             val n = url.substringAfterLast('/').substringBefore('.')
@@ -108,6 +117,7 @@ class FeedWriteTest {
             override suspend fun createPost(
                 caption: String, imageUrls: List<String>, isPosthumous: Boolean, publishAt: Instant?, publishAfterDays: Int?,
                 clientRequestId: String,
+                paragraphs: List<String>,
             ) {
                 requestIds += clientRequestId
                 if (postAttempts++ == 0) error("응답 유실")
@@ -132,19 +142,35 @@ class FeedWriteTest {
 
     @Test
     fun editsAreIgnoredWhileSubmittingAndRotateRequestIdOtherwise() {
-        val submitting = FeedWriteReducer.reduce(FeedWriteState(caption = "a"), FeedWriteResult.Submitting)
+        val submitting = FeedWriteReducer.reduce(FeedWriteState(paragraphs = listOf("a")), FeedWriteResult.Submitting)
         assertEquals(submitting, FeedWriteReducer.reduce(submitting, FeedWriteIntent.ChangeCaption("b")))
         assertEquals(submitting, FeedWriteReducer.reduce(submitting, FeedWriteIntent.AddImage(byteArrayOf(1))))
 
-        val idle = FeedWriteState(caption = "a")
+        val idle = FeedWriteState(paragraphs = listOf("a"))
         assertTrue(FeedWriteReducer.reduce(idle, FeedWriteIntent.ChangeCaption("b")).requestId != idle.requestId)
     }
 
     @Test
     fun changingImagesDropsUploadedUrls() {
-        val failed = FeedWriteReducer.reduce(FeedWriteState(), FeedWriteResult.SubmitFailed("x", listOf("u")))
+        val draft = FeedWriteReducer.reduce(FeedWriteState(), FeedWriteIntent.AddImage(byteArrayOf(0)))
+        val failed = FeedWriteReducer.reduce(draft, FeedWriteResult.SubmitFailed("x", listOf("u")))
         assertNull(FeedWriteReducer.reduce(failed, FeedWriteIntent.RemoveImage(0)).uploadedImageUrls)
         assertNull(FeedWriteReducer.reduce(failed, FeedWriteIntent.AddImage(byteArrayOf(1))).uploadedImageUrls)
+    }
+
+    @Test
+    fun insertBetweenWordsAndRemoveWithoutLosingText() {
+        var state = FeedWriteState(paragraphs = listOf("봄여름가을"))
+        fun edit(intent: FeedWriteIntent) { state = FeedWriteReducer.reduce(state, intent) }
+        edit(FeedWriteIntent.AddImage(byteArrayOf(2), 0, 3))
+        edit(FeedWriteIntent.AddImage(byteArrayOf(1), 0, 1))
+        assertEquals(listOf("봄", "여름", "가을"), state.paragraphs)
+        assertEquals(listOf(1, 2), state.images.map { it.first().toInt() })
+        edit(FeedWriteIntent.ChangeCaption("겨울", 2))
+        edit(FeedWriteIntent.RemoveImage(0))
+        assertEquals(listOf("봄여름", "겨울"), state.paragraphs)
+        edit(FeedWriteIntent.RemoveImage(0))
+        assertEquals("봄여름겨울", state.caption)
     }
 
     @Test

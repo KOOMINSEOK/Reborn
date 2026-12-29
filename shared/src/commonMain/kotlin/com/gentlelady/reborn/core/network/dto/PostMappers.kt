@@ -17,6 +17,8 @@ fun PostDto.toHomePost(): HomePost = HomePost(
     authorAvatarUrl = authorAvatarUrl.toAbsoluteServerUrl(),
     imageUrls = imageUrls.mapNotNull { it.toAbsoluteServerUrl() },
     caption = caption,
+    paragraphs = paragraphs.takeIf { it.size == imageUrls.size + 1 }
+        ?: (List(imageUrls.size) { "" } + caption),
     isPosthumous = isPosthumous,
     isLocked = isPosthumous,
     likes = likeCount,

@@ -25,4 +25,5 @@ data class HomePost(
     val mine: Boolean = false,
     val comments: Int = 0,
     val postedAt: String,
+    val paragraphs: List<String> = emptyList(),
 )

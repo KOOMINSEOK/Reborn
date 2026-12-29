@@ -12,6 +12,7 @@ data class PostDto(
     val authorAvatarUrl: String? = null,
     val caption: String,
     val imageUrls: List<String> = emptyList(),
+    val paragraphs: List<String> = emptyList(),
     val isPosthumous: Boolean,
     val status: String,
     val likeCount: Int,

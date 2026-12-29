@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gentlelady.reborn.core.auth.CurrentUserIdUseCase
 import com.gentlelady.reborn.core.network.dto.toAbsoluteServerUrl
-import com.gentlelady.reborn.data.MockDataSource
+import com.gentlelady.reborn.data.ProfileMockData
 import com.gentlelady.reborn.myprofile.data.MyProfileRepository
 import com.gentlelady.reborn.myprofile.domain.usecase.UpdateAvatarUseCase
 import com.gentlelady.reborn.myprofile.domain.usecase.UpdateProfileTextUseCase
@@ -136,19 +136,19 @@ class MyProfileViewModel(
     private fun loadMockProfileData() {
         _state.update {
             it.copy(
-                username = MockDataSource.myProfileUsername,
-                displayName = MockDataSource.myProfileDisplayName,
-                profileImageUrl = MockDataSource.myProfileImage,
+                username = ProfileMockData.myProfileUsername,
+                displayName = ProfileMockData.myProfileDisplayName,
+                profileImageUrl = ProfileMockData.myProfileImage,
                 // 서버에서 받은 사진은 비운다 — 다른 계정으로 바뀌었는데 이전 사람 사진이 남지 않게 (서버 조회가 다시 채움)
                 avatarUrl = null,
                 avatarError = null,
                 myUserId = null,
                 bio = "",
-                backgroundImageUrl = MockDataSource.myProfileBgImage,
-                posthumousFeedCount = MockDataSource.posthumousFeedCount,
-                followersCount = MockDataSource.followersCount,
-                followingCount = MockDataSource.followingCount,
-                feeds = MockDataSource.myProfileFeeds,
+                backgroundImageUrl = ProfileMockData.myProfileBgImage,
+                posthumousFeedCount = ProfileMockData.posthumousFeedCount,
+                followersCount = ProfileMockData.followersCount,
+                followingCount = ProfileMockData.followingCount,
+                feeds = ProfileMockData.myProfileFeeds,
                 isLoading = false
             )
         }

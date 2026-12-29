@@ -36,6 +36,7 @@ class FeedWriteViewModel(
             _state.update { FeedWriteReducer.reduce(it, FeedWriteResult.Submitting) }
             val result = createPostUseCase(
                 caption = current.caption,
+                paragraphs = current.paragraphs,
                 images = current.images,
                 uploadedImageUrls = current.uploadedImageUrls,
                 isPosthumous = type == FeedPostType.POSTHUMOUS,

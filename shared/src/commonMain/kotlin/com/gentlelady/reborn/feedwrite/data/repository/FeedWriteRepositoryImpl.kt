@@ -25,11 +25,13 @@ class FeedWriteRepositoryImpl(
         publishAt: Instant?,
         publishAfterDays: Int?,
         clientRequestId: String,
+        paragraphs: List<String>,
     ) {
         try {
             api.createPost(
                 CreatePostDto(
                     caption = caption,
+                    paragraphs = paragraphs,
                     imageUrls = imageUrls,
                     isPosthumous = isPosthumous,
                     publishAt = publishAt?.toString(),
