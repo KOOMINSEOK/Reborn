@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.memorial
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.interaction.InteractionRepo
 import com.gentlelady.reborn.server.interaction.interactionRoutes
 import com.gentlelady.reborn.server.plugins.ErrorResponse
@@ -42,7 +43,7 @@ private fun Route.memorialEndpoints(repo: MemorialRepository, views: com.gentlel
         imageListError(call.userId(), listOfNotNull(req.profileImageUrl))?.let {
             return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(it))
         }
-        call.respond(HttpStatusCode.Created, repo.create(call.userId(), req))
+        call.respondWithImages(repo.create(call.userId(), req), HttpStatusCode.Created)
     }
     get("/memorials/{id}") {
         val memorial = repo.get(call.userId(), UUID.fromString(call.parameters["id"]))
@@ -51,7 +52,7 @@ private fun Route.memorialEndpoints(repo: MemorialRepository, views: com.gentlel
         if (memorial.creatorId != call.userId().toString()) {
             runCatching { views.countView(call.userId(), "memorial", UUID.fromString(memorial.id)) }
         }
-        call.respond(memorial)
+        call.respondWithImages(memorial)
     }
     post("/memorials/{id}/follow") {
         val memorialId = UUID.fromString(call.parameters["id"])
@@ -77,7 +78,7 @@ private fun Route.historyEndpoints(repo: MemorialRepository) {
         imageListError(call.userId(), req.imageUrls)?.let {
             return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(it))
         }
-        call.respond(HttpStatusCode.Created, repo.createHistory(memorialId, call.userId(), req))
+        call.respondWithImages(repo.createHistory(memorialId, call.userId(), req), HttpStatusCode.Created)
     }
     get("/memorials/{id}/history") {
         val memorialId = UUID.fromString(call.parameters["id"])
@@ -87,12 +88,12 @@ private fun Route.historyEndpoints(repo: MemorialRepository) {
         val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LIMIT) ?: DEFAULT_LIMIT
         val items = repo.listHistory(call.userId(), memorialId, offset, limit)
-        call.respond(HistoryListResponse(items, if (items.size == limit) offset + limit else null))
+        call.respondWithImages(HistoryListResponse(items, if (items.size == limit) offset + limit else null))
     }
     get("/history/{id}") {
         val history = repo.getHistory(call.userId(), UUID.fromString(call.parameters["id"]))
             ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("history_not_found"))
-        call.respond(history)
+        call.respondWithImages(history)
     }
 }
 
@@ -106,7 +107,7 @@ private fun Route.guestbookEndpoints(repo: MemorialRepository) {
         if (!repo.canView(call.userId(), memorialId)) {
             return@post call.respond(HttpStatusCode.NotFound, ErrorResponse("memorial_not_found"))
         }
-        call.respond(HttpStatusCode.Created, repo.createGuestbookEntry(memorialId, call.userId(), message))
+        call.respondWithImages(repo.createGuestbookEntry(memorialId, call.userId(), message), HttpStatusCode.Created)
     }
     get("/memorials/{id}/guestbook") {
         val memorialId = UUID.fromString(call.parameters["id"])
@@ -116,7 +117,7 @@ private fun Route.guestbookEndpoints(repo: MemorialRepository) {
         val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LIMIT) ?: DEFAULT_LIMIT
         guestbookPage(repo, memorialId, call.request.queryParameters, offset, limit)
-            ?.let { call.respond(it) }
+            ?.let { call.respondWithImages(it) }
             ?: call.respond(HttpStatusCode.NotFound, ErrorResponse("guestbook_entry_not_found"))
     }
     delete("/guestbook/{id}") {
@@ -136,7 +137,7 @@ private fun Route.myGuestbookEndpoint(repo: MemorialRepository) {
         val cursor = call.request.queryParameters["cursor"]?.let(GuestbookCursor::parse)
         val items = repo.listMyGuestbook(call.userId(), cursor, limit)
         val next = items.takeIf { it.size == limit }?.last()?.let { GuestbookCursor.of(it.createdAt, it.id).toString() }
-        call.respond(MyGuestbookListResponse(items, next))
+        call.respondWithImages(MyGuestbookListResponse(items, next))
     }
 }
 

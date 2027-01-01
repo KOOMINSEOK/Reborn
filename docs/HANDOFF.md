@@ -18,7 +18,7 @@
 
 - 앱: Kotlin Multiplatform + Compose Multiplatform, **MVI**(Intent → ViewModel → UseCase → Result → Reducer → State), Koin, Ktor Client(`expectSuccess = true`), kotlinx-datetime, Coil3.
 - 서버: Ktor 3.2.3, Kotlin 2.2.21, JVM 17, Gradle 8.11.1, Flyway 11.1.0, HikariCP. ORM 없이 손으로 쓴 SQL(`Db.query/queryFirst/update`).
-- 백엔드: **Supabase**(Postgres·Auth·Storage) + Ktor 단일 서버. 서버는 Supabase JWT(JWKS ES256)를 검증만 하고 같은 Postgres 에 직접 붙음. RLS·Edge Function 안 씀.
+- 백엔드: **Supabase**(Postgres·Auth·Storage) + Ktor 단일 서버. 서버는 Supabase JWT(JWKS ES256)를 검증만 하고 같은 Postgres 에 직접 붙음. 개발 프로젝트는 public 테이블에 RLS를 적용했다. 운영 환경은 별도 확인이 필요하다.
 - 배포: Cloud Run `reborn-server` (GCP 프로젝트 `reborn-516515`, `asia-northeast3`), Cloud Scheduler 가 매분 `/internal/publish-due`, 매일 04시 `/internal/cleanup-uploads` 호출.
 
 ### 반드시 읽을 문서
@@ -49,7 +49,7 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 - 개발 DB에는 V21까지 적용했다. 운영 DB는 이번 작업에서 접속하지 않았다. 운영 반영 및 재배포 전에는 운영 앱의 사진 배치 저장을 보장할 수 없다.
 - 사진 i는 문단 i와 i+1 사이에 있다. 빈 문단도 보존한다. 기존 글은 사진을 먼저 표시한다.
 - `fd8aeaf` 기준 서버 28개·공유 모듈 94개 테스트 통과, 디버그 APK 빌드 성공. 에뮬레이터에서 한글 조합 중 사진 삽입, 연속 삽입, 삭제 후 본문 연결, 홈·내 프로필 샘플 글 전체 보기를 확인했다.
-- 다음은 개발 DB 접근 권한 점검과 테스트 글 저장 후 재조회 순서 검증이다. 서버 실행과 재배포는 사용자에게 먼저 확인한다.
+- 다음은 개발 앱 재빌드와 테스트 글 저장 후 재조회 순서 검증이다. 서버 실행과 재배포는 사용자에게 먼저 확인한다.
 
 ## 4. 남은 것 / 필요한 기능
 
@@ -84,7 +84,7 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 ## 7. 주의 사항
 
 **DB·배포**
-- 2027-01-01 Ribborn 조직의 서울 리전에 `reborn-dev`를 생성했다. 개발 프로젝트 ID는 `ygxysmygcpmiugdlzbys`다. 이 PC의 `development.properties`에 공개 키와 ID를 저장했다. 개발 서버에서 Flyway V1~V21 적용과 /health 연결 확인 완료. 앱 재빌드와 인증·업로드 검증은 남아 있다. 개발 DB에서 공개 키로 posts 조회가 허용되므로 권한 정비 전에는 실제 개인정보를 넣지 않는다.
+- 2027-01-01 Ribborn 조직의 서울 리전에 `reborn-dev`를 생성했다. 개발 프로젝트 ID는 `ygxysmygcpmiugdlzbys`다. 이 PC의 `development.properties`에 공개 키와 ID를 저장했다. 개발 서버에서 Flyway V1~V21 적용과 /health 연결 확인 완료. 개발 DB 직접 조회 차단 및 비공개 이미지 서명 검증 완료. 서버 API에서 임시 계정으로 검증했으며 앱 재빌드와 기기 검증은 남아 있다. 개발 환경에는 테스트 자료만 사용한다.
 - `feature/dev-db-isolation`에서는 [개발 전용 Supabase 설정](DEV_DATABASE.md)을 사용한다. 이전 브랜치는 로컬 실행만으로 공유 DB에 Flyway를 적용할 수 있으므로 실행 전 브랜치를 확인한다. 적용된 마이그레이션은 수정하지 않고 새 번호로 추가한다.
 - 카운트(좋아요·댓글 수 등)는 **DB 트리거**가 관리. 코드에서 직접 UPDATE 하지 말 것.
 - 시드 데이터는 `SeedData.VERSION` 이 바뀔 때만 다시 돈다. 시드 계정은 GoTrue 로그인이 안 될 수 있어서, 테스트는 admin API 로 임시 계정을 만들고 끝나면 지운다.

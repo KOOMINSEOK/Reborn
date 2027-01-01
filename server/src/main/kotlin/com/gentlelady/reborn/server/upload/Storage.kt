@@ -5,6 +5,8 @@ import com.gentlelady.reborn.server.plugins.Db
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.putJsonArray
@@ -28,7 +30,52 @@ object Storage {
 
     val configured: Boolean get() = supabaseUrl != null && secretKey != null
 
+    /** 기존 DB와 업로드 계약의 영구 식별자다. 비공개 버킷에서는 이 주소로 읽을 수 없다. */
     fun publicUrl(path: String): String = "$supabaseUrl/storage/v1/object/public/$BUCKET/$path"
+
+    /** 이미 열람이 허용된 응답의 사진만 한 번에 서명한다. */
+    internal fun signReads(viewer: UUID, requested: List<String>): Map<String, String> {
+        check(configured)
+        // 추모 글·대화 목록처럼 여러 작성자가 섞인 응답에서도 차단된 사진은 발급하지 않는다.
+        val paths = Db.query(
+            """
+            select o.name from storage.objects o
+            join profiles p on p.id::text = split_part(o.name, '/', 1)
+            where o.bucket_id = ? and o.name = any(?)
+              and (p.id = ? or not p.is_private or exists (
+                  select 1 from follows where follower_id = ? and followee_id = p.id
+              ))
+              and not exists (
+                  select 1 from blocks b where (b.blocker_id = ? and b.blocked_id = p.id)
+                      or (b.blocker_id = p.id and b.blocked_id = ?)
+              )
+            """.trimIndent(),
+            BUCKET, requested.toTypedArray(), viewer, viewer, viewer, viewer,
+        ) { it.getString(1) }
+        if (paths.isEmpty()) return emptyMap()
+        val body = buildJsonObject {
+            put("expiresIn", 300)
+            putJsonArray("paths") { paths.forEach { add(it) } }
+        }
+        val request = HttpRequest.newBuilder(URI("$supabaseUrl/storage/v1/object/sign/$BUCKET"))
+            .header("apikey", secretKey)
+            .header("Content-Type", "application/json")
+            .timeout(TIMEOUT)
+            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+            .build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        check(response.statusCode() == 200) { "이미지 서명 실패 (${response.statusCode()})" }
+        return buildMap {
+            for (item in Json.parseToJsonElement(response.body()).jsonArray) {
+                val fields = item.jsonObject
+                val path = fields["path"]?.jsonPrimitive?.content ?: continue
+                val url = fields["signedURL"]?.jsonPrimitive?.content ?: continue
+                if (path in paths && url.startsWith("/object/sign/$BUCKET/$path?token=")) {
+                    put(path, "$supabaseUrl/storage/v1$url")
+                }
+            }
+        }
+    }
 
     /** 이 사용자가 [Storage] 로 올린 이미지 URL 인가. null(이미지 없음)은 허용. */
     fun isOwnImage(userId: UUID, url: String?): Boolean =
@@ -47,7 +94,7 @@ object Storage {
             .POST(HttpRequest.BodyPublishers.ofString("{}"))
             .build()
         val res = http.send(req, HttpResponse.BodyHandlers.ofString())
-        check(res.statusCode() == 200) { "storage sign failed: ${res.statusCode()} ${res.body()}" }
+        check(res.statusCode() == 200) { "업로드 서명 실패 (${res.statusCode()})" }
         // 응답 url 은 `/object/upload/sign/...?token=...` 형태의 상대 경로
         val relative = Json.parseToJsonElement(res.body()).jsonObject.getValue("url").jsonPrimitive.content
         return "$supabaseUrl/storage/v1$relative"
@@ -80,7 +127,7 @@ object Storage {
             .method("DELETE", HttpRequest.BodyPublishers.ofString(body))
             .build()
         val res = http.send(req, HttpResponse.BodyHandlers.ofString())
-        check(res.statusCode() == 200) { "storage delete failed: ${res.statusCode()} ${res.body()}" }
+        check(res.statusCode() == 200) { "사진 삭제 실패 (${res.statusCode()})" }
     }
 }
 

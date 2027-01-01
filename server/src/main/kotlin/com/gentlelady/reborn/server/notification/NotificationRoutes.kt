@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.notification
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.memorial.GuestbookCursor
 import com.gentlelady.reborn.server.plugins.ErrorResponse
 import com.gentlelady.reborn.server.plugins.SUPABASE_AUTH
@@ -26,7 +27,7 @@ fun Route.notificationRoutes(repo: NotificationRepository) {
             val cursor = call.request.queryParameters["cursor"]?.let(GuestbookCursor::parse)
             val items = repo.list(call.userId(), cursor, limit)
             val next = items.takeIf { it.size == limit }?.last()?.let { GuestbookCursor.of(it.createdAt, it.id).toString() }
-            call.respond(NotificationListResponse(items, next))
+            call.respondWithImages(NotificationListResponse(items, next))
         }
         get("/notifications/unread-count") {
             call.respond(UnreadCountResponse(repo.unreadCount(call.userId())))

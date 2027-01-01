@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.feed
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.memorial.HistoryListResponse
 import com.gentlelady.reborn.server.memorial.MemorialRepository
 import com.gentlelady.reborn.server.plugins.ErrorResponse
@@ -30,12 +31,12 @@ fun Route.savedRoutes(feed: FeedRepository, memorials: MemorialRepository) {
         get("/me/saved/posts") {
             val (offset, limit) = page()
             val items = feed.savedPosts(call.userId(), offset, limit)
-            call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+            call.respondWithImages(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
         }
         get("/me/saved/history") {
             val (offset, limit) = page()
             val items = memorials.savedHistory(call.userId(), offset, limit)
-            call.respond(HistoryListResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+            call.respondWithImages(HistoryListResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
         }
 
         /** 내 글 보관 (피드·프로필에서 숨김) / 되돌리기. 남의 글이면 404 */
@@ -48,14 +49,14 @@ fun Route.savedRoutes(feed: FeedRepository, memorials: MemorialRepository) {
         get("/me/archive") {
             val (offset, limit) = page()
             val items = feed.archivedPosts(call.userId(), offset, limit)
-            call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+            call.respondWithImages(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
         }
 
         /** 예약 글 목록·삭제·지금 올리기. 내 예약 글이 아니면(이미 발행됨 포함) 404 */
         get("/me/scheduled") {
             val (offset, limit) = page()
             val items = feed.scheduledPosts(call.userId(), offset, limit)
-            call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+            call.respondWithImages(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
         }
         delete("/me/scheduled/{id}") {
             if (feed.deleteScheduled(call.userId(), id() ?: return@delete notFound())) call.respond(HttpStatusCode.NoContent) else notFound()

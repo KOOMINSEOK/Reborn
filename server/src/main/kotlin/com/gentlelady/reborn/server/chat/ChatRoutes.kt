@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.chat
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.memorial.GuestbookCursor
 import com.gentlelady.reborn.server.plugins.ErrorResponse
 import com.gentlelady.reborn.server.plugins.SUPABASE_AUTH
@@ -22,7 +23,7 @@ const val MAX_MESSAGE_LENGTH = 2000
 fun Route.chatRoutes(repo: ChatRepository) {
     authenticate(SUPABASE_AUTH) {
         get("/conversations") {
-            call.respond(ConversationListResponse(repo.list(call.userId())))
+            call.respondWithImages(ConversationListResponse(repo.list(call.userId())))
         }
 
         /** 그 사람과의 대화방을 연다 (없으면 만든다) */
@@ -32,7 +33,7 @@ fun Route.chatRoutes(repo: ChatRepository) {
                 ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("bad_user_id"))
             if (other == me) return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("self"))
             when (val r = repo.open(me, other)) {
-                is ChatRepository.Open.Ok -> call.respond(r.conversation)
+                is ChatRepository.Open.Ok -> call.respondWithImages(r.conversation)
                 ChatRepository.Open.NotFound -> call.respond(HttpStatusCode.NotFound, ErrorResponse("user_not_found"))
                 ChatRepository.Open.Blocked -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("blocked"))
             }
@@ -40,7 +41,7 @@ fun Route.chatRoutes(repo: ChatRepository) {
 
         get("/conversations/{id}") {
             val id = call.conversationId() ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("conversation_not_found"))
-            repo.get(call.userId(), id)?.let { call.respond(it) }
+            repo.get(call.userId(), id)?.let { call.respondWithImages(it) }
                 ?: call.respond(HttpStatusCode.NotFound, ErrorResponse("conversation_not_found"))
         }
 

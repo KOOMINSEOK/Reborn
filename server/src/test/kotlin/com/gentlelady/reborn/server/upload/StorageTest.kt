@@ -4,6 +4,7 @@ import com.gentlelady.reborn.server.module
 import io.ktor.client.request.post
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,34 @@ class StorageTest {
     private val file = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
     private fun url(owner: UUID, name: String) = "$base/storage/v1/object/public/images/$owner/$name"
+
+    @Test
+    fun signsOnlyReturnedImageFieldsAndPreservesOrder() {
+        val photo = url(me, "$file.jpg")
+        val foreign = url(other, "$file.jpg")
+        val data = Json.parseToJsonElement(
+            """{"items":[{"caption":"$foreign","imageUrls":["$photo","/static/example.png","$photo"],"authorAvatarUrl":"$photo"}]}"""
+        )
+        val result = signImageFields(data, base) { paths ->
+            assertEquals(listOf("$me/$file.jpg"), paths)
+            mapOf(paths.single() to "signed")
+        }
+        assertEquals(Json.parseToJsonElement(data.toString().replace(photo, "signed")), result)
+    }
+
+    @Test
+    fun neverSignsPathsInTextOrMalformedImageReferences() {
+        val photo = url(me, "$file.jpg")
+        val data = Json.parseToJsonElement("""{"paragraphs":["$photo"],"imageUrl":"$photo?token=bad"}""")
+        val result = signImageFields(data, base) { error("서명 요청이 발생하면 안 됩니다.") }
+        assertEquals(data, result)
+    }
+
+    @Test
+    fun missingObjectDoesNotFallBackToPublicUrl() {
+        val data = Json.parseToJsonElement("""{"avatarUrl":"${url(me, "$file.jpg")}"}""")
+        assertEquals("""{"avatarUrl":""}""", signImageFields(data, base) { emptyMap() }.toString())
+    }
 
     @Test
     fun acceptsOwnUploadedImage() {

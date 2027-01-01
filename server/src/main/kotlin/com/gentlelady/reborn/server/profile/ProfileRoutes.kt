@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.profile
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.plugins.ErrorResponse
 import com.gentlelady.reborn.server.plugins.SUPABASE_AUTH
 import com.gentlelady.reborn.server.plugins.userId
@@ -21,7 +22,7 @@ private const val MAX_LIMIT = 100
 fun Route.profileRoutes(repo: ProfileRepository, views: com.gentlelady.reborn.server.search.SearchRepository) {
     authenticate(SUPABASE_AUTH) {
         get("/me/profile") {
-            repo.getMy(call.userId())?.let { call.respond(it) }
+            repo.getMy(call.userId())?.let { call.respondWithImages(it) }
                 ?: call.respond(HttpStatusCode.NotFound, ErrorResponse("profile_not_found"))
         }
 
@@ -41,7 +42,7 @@ fun Route.profileRoutes(repo: ProfileRepository, views: com.gentlelady.reborn.se
                 return@patch call.respond(HttpStatusCode.Conflict, ErrorResponse("handle_taken"))
             }
             val cleaned = req.copy(handle = handle, displayName = req.displayName?.trim(), bio = req.bio?.trim())
-            repo.updateMy(userId, cleaned)?.let { call.respond(it) }
+            repo.updateMy(userId, cleaned)?.let { call.respondWithImages(it) }
                 ?: call.respond(HttpStatusCode.NotFound, ErrorResponse("profile_not_found"))
         }
 
@@ -59,7 +60,7 @@ fun Route.profileRoutes(repo: ProfileRepository, views: com.gentlelady.reborn.se
                     ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("user_not_found"))
                 // 남이 열었으면 조회수 (세다 실패해도 프로필은 보여 준다)
                 if (target != call.userId()) runCatching { views.countView(call.userId(), "profile", target) }
-                call.respond(profile)
+                call.respondWithImages(profile)
             }
             get("/followers") {
                 when (repo.canSeeRelations(call.userId(), targetId())) {
@@ -90,7 +91,7 @@ private fun RoutingContext.page(): Page {
 private suspend fun RoutingContext.respondUserList(items: List<UserSummaryResponse>) {
     val page = page()
     val next = if (items.size == page.limit) page.offset + page.limit else null
-    call.respond(UserListResponse(items, next))
+    call.respondWithImages(UserListResponse(items, next))
 }
 
 /** 닉네임·한 줄 소개 길이 검사 (앞뒤 공백 제외). 문제 있으면 에러 코드. 앱도 같은 한도로 막지만 서버가 최종. */

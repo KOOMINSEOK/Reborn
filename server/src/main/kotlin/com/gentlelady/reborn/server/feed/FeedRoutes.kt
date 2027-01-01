@@ -1,5 +1,6 @@
 package com.gentlelady.reborn.server.feed
 
+import com.gentlelady.reborn.server.upload.respondWithImages
 import com.gentlelady.reborn.server.plugins.ErrorResponse
 import com.gentlelady.reborn.server.plugins.SUPABASE_AUTH
 import com.gentlelady.reborn.server.plugins.userId
@@ -43,7 +44,7 @@ private fun Route.followEndpoints(repo: FeedRepository) {
         val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LIMIT) ?: DEFAULT_LIMIT
         val items = repo.userPosts(call.userId(), UUID.fromString(call.parameters["id"]), offset, limit)
-        call.respond(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
+        call.respondWithImages(FeedResponse(items = items, nextOffset = if (items.size == limit) offset + limit else null))
     }
     delete("/users/{id}/follow") {
         val target = UUID.fromString(call.parameters["id"])
@@ -59,7 +60,7 @@ private fun Route.followEndpoints(repo: FeedRepository) {
         call.respond(HttpStatusCode.NoContent)
     }
     get("/blocks") {
-        call.respond(BlockedListResponse(repo.listBlocked(call.userId())))
+        call.respondWithImages(BlockedListResponse(repo.listBlocked(call.userId())))
     }
 }
 
@@ -69,12 +70,12 @@ private fun Route.postEndpoints(repo: FeedRepository) {
         imageListError(call.userId(), req.imageUrls)?.let {
             return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(it))
         }
-        call.respond(HttpStatusCode.Created, repo.createPost(call.userId(), req))
+        call.respondWithImages(repo.createPost(call.userId(), req), HttpStatusCode.Created)
     }
     get("/posts/{id}") {
         val post = repo.getPost(call.userId(), UUID.fromString(call.parameters["id"]))
             ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("post_not_found"))
-        call.respond(post)
+        call.respondWithImages(post)
     }
 }
 
@@ -90,7 +91,7 @@ private fun Route.feedEndpoint(repo: FeedRepository) {
             recommended = repo.recommendedFeed(userId, scan),
         )
         val nextOffset = if (merged.size > offset + limit) offset + limit else null
-        call.respond(FeedResponse(items = merged.drop(offset).take(limit), nextOffset = nextOffset))
+        call.respondWithImages(FeedResponse(items = merged.drop(offset).take(limit), nextOffset = nextOffset))
     }
 }
 
