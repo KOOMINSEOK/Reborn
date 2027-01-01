@@ -84,6 +84,7 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 ## 7. 주의 사항
 
 **DB·배포**
+- 2027-01-01 Ribborn 조직의 서울 리전에 `reborn-dev`를 생성했다. 개발 프로젝트 ID는 `ygxysmygcpmiugdlzbys`다. 이 PC의 `development.properties`에 공개 키와 ID를 저장했다. 서버 접속 정보 설정, 서버 실행 승인, 개발 DB 마이그레이션과 앱 재빌드가 남아 있다.
 - `feature/dev-db-isolation`에서는 [개발 전용 Supabase 설정](DEV_DATABASE.md)을 사용한다. 이전 브랜치는 로컬 실행만으로 공유 DB에 Flyway를 적용할 수 있으므로 실행 전 브랜치를 확인한다. 적용된 마이그레이션은 수정하지 않고 새 번호로 추가한다.
 - 카운트(좋아요·댓글 수 등)는 **DB 트리거**가 관리. 코드에서 직접 UPDATE 하지 말 것.
 - 시드 데이터는 `SeedData.VERSION` 이 바뀔 때만 다시 돈다. 시드 계정은 GoTrue 로그인이 안 될 수 있어서, 테스트는 admin API 로 임시 계정을 만들고 끝나면 지운다.

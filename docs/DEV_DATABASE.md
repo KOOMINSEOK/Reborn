@@ -4,7 +4,7 @@
 
 ## 처음 한 번
 
-1. [Supabase 대시보드](https://supabase.com/dashboard)에서 조직과 비용을 확인하고 빈 프로젝트 `reborn-dev`를 만든다. 기존 프로젝트와 다른 DB 비밀번호를 사용한다.
+1. Ribborn 조직에서 이미 생성된 [reborn-dev](https://supabase.com/dashboard/project/ygxysmygcpmiugdlzbys)를 선택한다. 서울 리전과 프로젝트 ID를 확인한다. 기존 프로젝트와 다른 DB 비밀번호를 사용한다.
 2. 아래 두 파일이 없을 때만 예시를 복사한다. 실제 파일은 Git에서 제외된다. 채팅이나 이슈에 비밀값을 붙여 넣지 않는다.
 
 ```powershell
