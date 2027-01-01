@@ -5,7 +5,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Reborn"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true">
         <activity
@@ -24,7 +24,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="com.gentlelady.reborn" android:host="login-callback" />
+                <data android:scheme="${loginScheme}" android:host="login-callback" />
             </intent-filter>
         </activity>
     </application>

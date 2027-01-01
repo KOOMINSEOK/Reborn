@@ -20,7 +20,7 @@ Cloud Run(최소 인스턴스 0) + Supabase 무료 플랜. 요청이 없으면 �
 powershell -ExecutionPolicy Bypass -File deploy/deploy-server.ps1
 ```
 
-- 환경변수는 `server/.env` 를 그대로 올린다 (`PUBLISH_TICKER_SECONDS` 만 뺌).
+- 운영 전용 `server/.env`를 사용한다. 배포 스크립트는 `APP_ENV=production`, `SEED_DEV=false`, `IDENTITY_DEV=false`를 강제하고 로컬 티커와 포트를 제외한다. 실제 본인인증 연동 전에는 모의 인증을 사용하던 가입 흐름이 중단되므로 배포 전에 확인한다.
 - 끝나면 배포 주소(`https://reborn-server-xxxx.a.run.app`)를 출력한다.
 
 ## 예약 발행·사진 정리 스케줄 (처음 한 번)
@@ -50,7 +50,7 @@ Invoke-RestMethod -Method Delete "$url/internal/deceased/<핸들>" -Headers @{ '
 
 ## 앱을 배포 서버에 붙이기
 
-`local.properties` 에 한 줄 (비우면 다시 내 PC 서버 `10.0.2.2:8080`):
+배포판에는 `local.properties`에 HTTPS 주소를 설정한다. 디버그 앱은 이 주소를 읽지 않고 개발 서버 `10.0.2.2:18080`을 사용한다.
 
 ```
 SERVER_URL=https://reborn-server-xxxx.a.run.app
@@ -58,5 +58,5 @@ SERVER_URL=https://reborn-server-xxxx.a.run.app
 
 ## 아직 개발용인 것
 
-- `SEED_DEV=true`, `IDENTITY_DEV=true` 가 같이 올라간다 — 테스트용. 실서비스 전에 끄고 시드 정리.
+- 기존 배포의 시드 데이터와 운영 설정은 별도 점검한다. 새 스크립트는 플래그만 끄며 기존 행을 지우지 않는다.
 - 이메일 인증번호는 Supabase 내장 메일이라 팀 주소로만 간다 (커스텀 SMTP 필요).

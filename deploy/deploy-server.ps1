@@ -12,7 +12,7 @@ if ($LASTEXITCODE -ne 0) { throw 'jar 빌드 실패' }
 
 # 2) server/.env → Cloud Run 환경변수 파일 (임시, 커밋 안 됨)
 #    PUBLISH_TICKER_SECONDS 는 뺀다: 인스턴스가 0 으로 잠들면 티커가 안 돌아서 Cloud Scheduler 가 대신 부른다
-$skip = @('PUBLISH_TICKER_SECONDS', 'PORT')
+$skip = @('PUBLISH_TICKER_SECONDS', 'PORT', 'APP_ENV', 'SEED_DEV', 'IDENTITY_DEV')
 $yaml = Get-Content "$root\server\.env" -Encoding UTF8 |
     Where-Object { $_ -match '^\s*([A-Z0-9_]+)\s*=(.*)$' -and $skip -notcontains $Matches[1] } |
     ForEach-Object {
@@ -20,6 +20,7 @@ $yaml = Get-Content "$root\server\.env" -Encoding UTF8 |
         $v = $Matches[2].Trim().Trim('"').Trim("'")
         "$($Matches[1]): '$($v -replace "'", "''")'"
     }
+$yaml = @($yaml) + @("APP_ENV: 'production'", "SEED_DEV: 'false'", "IDENTITY_DEV: 'false'")
 $envFile = Join-Path $env:TEMP 'reborn-cloudrun-env.yaml'
 [IO.File]::WriteAllLines($envFile, [string[]]$yaml)
 

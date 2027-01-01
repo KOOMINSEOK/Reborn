@@ -1,0 +1,3 @@
+# 개발 프로젝트 공개 설정만 입력한다. 비밀번호와 비밀 키는 server/.env.development 전용이다.
+DEV_PROJECT_REF=
+DEV_PUBLISHABLE_KEY=

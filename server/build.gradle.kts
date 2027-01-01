@@ -23,14 +23,8 @@ tasks.shadowJar {
 }
 
 tasks.test {
-    // 로컬 server/.env 가 테스트로 새지 않도록 격리 (빈 값 = 파일보다 우선)
-    environment("DB_URL", "")
-    environment("SUPABASE_URL", "")
-    environment("SEED_DEV", "")
-    environment("IDENTITY_DEV", "")
-    environment("PUBLISH_TICKER_SECONDS", "")
-    environment("INTERNAL_SECRET", "")
-    environment("SUPABASE_SECRET_KEY", "")
+    // 테스트는 개발 파일과 운영 환경변수를 모두 무시한다.
+    environment("APP_ENV", "test")
 }
 
 dependencies {

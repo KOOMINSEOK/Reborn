@@ -31,4 +31,5 @@ object OAuthRedirects {
 }
 
 /** Supabase 대시보드 Authentication → URL Configuration → Redirect URLs 에도 같은 값이 있어야 한다 */
-const val OAUTH_REDIRECT = "com.gentlelady.reborn://login-callback"
+val OAUTH_REDIRECT: String
+    get() = com.gentlelady.reborn.core.network.ApiConfig.loginScheme + "://login-callback"

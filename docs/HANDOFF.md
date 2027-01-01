@@ -49,7 +49,7 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 - V21은 파일만 추가했다. 실 DB 적용 및 서버 재배포 전에는 새 앱의 사진 배치 저장을 보장할 수 없다.
 - 사진 i는 문단 i와 i+1 사이에 있다. 빈 문단도 보존한다. 기존 글은 사진을 먼저 표시한다.
 - `fd8aeaf` 기준 서버 28개·공유 모듈 94개 테스트 통과, 디버그 APK 빌드 성공. 에뮬레이터에서 한글 조합 중 사진 삽입, 연속 삽입, 삭제 후 본문 연결, 홈·내 프로필 샘플 글 전체 보기를 확인했다.
-- 다음은 V21 지원 환경에서 실제 저장 후 재조회 순서 검증이다. 로컬 서버도 공유 DB에 마이그레이션을 자동 적용하므로 서버 실행과 재배포는 사용자에게 먼저 확인한다.
+- 다음은 별도 개발 프로젝트에서 V21 적용 및 실제 저장 후 재조회 순서 검증이다. 서버 실행과 재배포는 사용자에게 먼저 확인한다.
 
 ## 4. 남은 것 / 필요한 기능
 
@@ -84,15 +84,16 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 ## 7. 주의 사항
 
 **DB·배포**
-- 로컬 서버도 **실제(공유) Supabase DB** 에 붙는다. 서버를 켜면 Flyway 가 새 마이그레이션을 바로 실 DB 에 적용한다. 배포된 옛 서버도 같은 DB 를 쓰므로 **마이그레이션은 추가만(열 추가 등), 옛 코드가 깨지지 않게** 할 것. 이미 적용된 마이그레이션 파일은 절대 고치지 말고 새 번호로.
+- `feature/dev-db-isolation`에서는 [개발 전용 Supabase 설정](DEV_DATABASE.md)을 사용한다. 이전 브랜치는 로컬 실행만으로 공유 DB에 Flyway를 적용할 수 있으므로 실행 전 브랜치를 확인한다. 적용된 마이그레이션은 수정하지 않고 새 번호로 추가한다.
 - 카운트(좋아요·댓글 수 등)는 **DB 트리거**가 관리. 코드에서 직접 UPDATE 하지 말 것.
 - 시드 데이터는 `SeedData.VERSION` 이 바뀔 때만 다시 돈다. 시드 계정은 GoTrue 로그인이 안 될 수 있어서, 테스트는 admin API 로 임시 계정을 만들고 끝나면 지운다.
 - 서버 jar 는 `shadowJar` 의 `mergeServiceFiles` 가 꼭 필요(없으면 Flyway 가 마이그레이션을 못 찾음). Cloud Run 앞단은 빈 POST 에 411 → `Content-Length: 0` 붙일 것.
 - 서버 시간을 기준으로 할 것 — 개발 PC 시계가 몇 초 느린 적이 있음(JWT leeway 60초 둔 이유).
 
 **비밀값** (저장소에 없음, 절대 커밋 금지)
-- `server/.env`: `SUPABASE_URL`, `DB_URL/DB_USER/DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `NAVER_CLIENT_ID/SECRET`, `INTERNAL_SECRET`, `SEED_DEV`, `PUBLISH_TICKER_SECONDS`, `IDENTITY_DEV`.
-- `local.properties`: `SERVER_URL`(배포 주소. **비우면** 에뮬레이터가 내 PC 서버 `10.0.2.2:8080` 사용), `KAKAO_NATIVE_APP_KEY`, `NAVER_CLIENT_ID/SECRET`.
+- `server/.env`는 운영 배포 전용이다. 배포 스크립트가 개발 시드와 모의 본인인증을 끈다. 본인인증 업체 미연동 상태이므로 배포 전에 가입 영향 확인이 필요하다.
+- `development.properties`는 개발 프로젝트 ID와 공개 키, `server/.env.development`는 개발 서버 전용 비밀값을 담는다. 디버그 앱은 별도 패키지(`.dev`)로 에뮬레이터의 `10.0.2.2:18080`을 사용한다.
+- `local.properties`의 `SERVER_URL`은 배포판 HTTPS 주소다. 소셜 로그인 설정은 별도 확인한다.
 - 카카오 REST 키·시크릿은 Supabase 대시보드에 있음. 네이버 앱은 "개발 중"이라 등록된 아이디만 로그인 가능.
 
 **앱 코드 관례**
@@ -111,7 +112,7 @@ DB 마이그레이션은 `server/src/main/resources/db/migration` V1~V21. V20(�
 - Android 화면이나 동작을 변경하면 에이전트가 직접 디버그 APK를 빌드하고 `Medium_Phone_API_36.0` 에뮬레이터에서 변경한 흐름을 확인한다. 실행이 막히면 확인한 범위와 원인을 구분해 보고한다.
 
 ```powershell
-# 서버 (server/.env 사용, 포트 8080)
+# 개발 서버 (별도 개발 프로젝트 및 사용자 승인 필요, 포트 18080)
 ./gradlew.bat :server:run
 
 # 전체 테스트 + 앱 빌드 (약 3~4분)

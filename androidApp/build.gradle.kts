@@ -6,6 +6,21 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+val dev = Properties().apply {
+    rootProject.file("development.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
+}
+val devRef = dev.getProperty("DEV_PROJECT_REF", "").trim()
+val devKey = dev.getProperty("DEV_PUBLISHABLE_KEY", "").trim()
+val productionRef = "nrvtiiujwjseddfhgdmv"
+val productionKey = "sb_publishable_fGZPHXTXJOHk5l20jdWwbQ_s5cICiMu"
+val configured = devRef.isNotEmpty() || devKey.isNotEmpty()
+if (configured) {
+    check(devRef.matches(Regex("[a-z0-9]{20}")) && devRef != productionRef) { "개발 전용 프로젝트 ID를 입력하세요." }
+    check(devKey.matches(Regex("sb_publishable_[A-Za-z0-9_-]+")) && devKey != productionKey) {
+        "개발 프로젝트의 공개 키만 입력하세요."
+    }
+}
+
 android {
     namespace = "com.gentlelady.reborn.androidApp"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -22,11 +37,23 @@ android {
         fun key(name: String) = "\"${keys.getProperty(name, "").trim()}\""
         buildConfigField("String", "NAVER_CLIENT_ID", key("NAVER_CLIENT_ID"))
         buildConfigField("String", "NAVER_CLIENT_SECRET", key("NAVER_CLIENT_SECRET"))
-        // 비우면 내 PC 서버(에뮬레이터 10.0.2.2:8080), 배포 주소를 넣으면 그 서버로
         buildConfigField("String", "SERVER_URL", key("SERVER_URL"))
+        buildConfigField("String", "SUPABASE_URL", "\"https://$productionRef.supabase.co\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"$productionKey\"")
+        manifestPlaceholders["loginScheme"] = "com.gentlelady.reborn"
+        manifestPlaceholders["appLabel"] = "Reborn"
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["loginScheme"] = "com.gentlelady.reborn.dev"
+            manifestPlaceholders["appLabel"] = "Reborn 개발"
+            val authUrl = if (configured) "https://$devRef.supabase.co" else "https://unconfigured.invalid"
+            buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:18080\"")
+            buildConfigField("String", "SUPABASE_URL", "\"$authUrl\"")
+            buildConfigField("String", "SUPABASE_KEY", "\"$devKey\"")
+        }
         getByName("release") {
             isMinifyEnabled = false
         }

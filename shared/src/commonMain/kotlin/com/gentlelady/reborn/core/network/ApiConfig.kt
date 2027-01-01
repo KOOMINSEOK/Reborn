@@ -1,13 +1,21 @@
 package com.gentlelady.reborn.core.network
 
 object ApiConfig {
-    /**
-     * 기본값 = Android 에뮬레이터에서 본 호스트 PC 의 localhost.
-     * 배포 서버를 쓸 땐 앱이 시작할 때(첫 요청 전) 바꾼다 — Android 는 local.properties 의 SERVER_URL.
-     */
-    var BASE_URL = "http://10.0.2.2:8080"
+    var BASE_URL = "http://10.0.2.2:18080"
+        private set
+    var SUPABASE_URL = "https://unconfigured.invalid"
+        private set
+    var SUPABASE_ANON_KEY = ""
+        private set
+    var loginScheme = "com.gentlelady.reborn"
+        private set
 
-    /** Supabase Auth (로그인/토큰 갱신). URL·publishable 키는 공개돼도 안전. */
-    const val SUPABASE_URL = "https://nrvtiiujwjseddfhgdmv.supabase.co"
-    const val SUPABASE_ANON_KEY = "sb_publishable_fGZPHXTXJOHk5l20jdWwbQ_s5cICiMu"
+    /** 앱 진입점에서 세션을 읽기 전에 서버와 인증 대상을 함께 선택한다. */
+    fun configure(server: String, auth: String, publicKey: String, development: Boolean) {
+        require(development || server.startsWith("https://")) { "배포 서버의 HTTPS 주소가 필요합니다." }
+        BASE_URL = server.trimEnd('/')
+        SUPABASE_URL = auth
+        SUPABASE_ANON_KEY = publicKey
+        loginScheme = if (development) "com.gentlelady.reborn.dev" else "com.gentlelady.reborn"
+    }
 }

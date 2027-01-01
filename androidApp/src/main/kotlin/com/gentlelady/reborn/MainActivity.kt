@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        BuildConfig.SERVER_URL.takeIf { it.isNotBlank() }?.let { ApiConfig.BASE_URL = it.trimEnd('/') }
+        ApiConfig.configure(BuildConfig.SERVER_URL, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY, BuildConfig.DEBUG)
         initKoin {
             androidContext(this@MainActivity)
             modules(

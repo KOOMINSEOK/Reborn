@@ -16,8 +16,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 fun main() {
-    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
-    embeddedServer(Netty, port = port, host = "0.0.0.0") { module() }.start(wait = true)
+    val local = Env.get("APP_ENV") == "development"
+    val port = if (local) 18080 else System.getenv("PORT")?.toIntOrNull() ?: 8080
+    embeddedServer(Netty, port = port, host = if (local) "127.0.0.1" else "0.0.0.0") { module() }.start(wait = true)
 }
 
 fun Application.module() {

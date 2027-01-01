@@ -2,41 +2,13 @@
 
 Reborn 앱의 API 서버. Kotlin + Ktor (JVM 17).
 
-## 실행
+## 실행 및 설정
 
-```bash
-./gradlew :server:run
-```
+먼저 [개발 DB 설정 안내](../docs/DEV_DATABASE.md)를 확인한다. 사용자 승인 후 프로젝트 루트에서 `./gradlew.bat :server:run`을 실행한다. 개발용 주소는 http://127.0.0.1:18080/health 이다.
 
-→ http://localhost:8080/health
-
-설정이 없어도 서버는 뜬다. 이 경우:
-- `/health` → `{ "status": "ok", "db": "not_configured" }`
-- `/me` → `401` (인증 비활성)
-
-## 설정 (`server/.env`)
-
-`.env` 는 gitignore 된다. 실제 환경변수가 있으면 그게 우선한다.
-
-```bash
-# 인증 — Supabase 액세스 토큰(ES256) 검증
-SUPABASE_URL=https://xxxx.supabase.co
-
-# DB — 있으면 부팅 시 Flyway 마이그레이션 자동 적용
-DB_URL=jdbc:postgresql://<host>:<port>/postgres
-DB_USER=postgres
-DB_PASSWORD=<프로젝트 생성 시 설정한 비번>
-
-# (나중) 관리자 호출·네이버 브릿지용
-# SUPABASE_SECRET_KEY=sb_secret_...
-```
-
-| 변수 | 없을 때 |
-|---|---|
-| `SUPABASE_URL` | 인증 비활성, 보호 라우트는 401 |
-| `DB_URL` | DB 없이 기동, `/health` 의 `db` 는 `not_configured` |
-| `DB_USER` | 기본 `postgres` |
-| `PORT` | 기본 `8080` |
+- 개발은 `development.properties`와 `server/.env.development`만 읽는다. 새 프로젝트 설정이 없거나 기존 프로젝트 ID가 들어 있으면 접속 전에 중단한다.
+- 운영 전용 `server/.env`는 배포 스크립트에서만 읽는다. 기존 DB 변경과 재배포는 별도 승인이 필요하다.
+- 서버 테스트는 `APP_ENV=test`로 두 환경에서 분리한다.
 
 ## 엔드포인트
 
@@ -77,7 +49,7 @@ DB_PASSWORD=<프로젝트 생성 시 설정한 비번>
 `/me` 호출 예:
 
 ```bash
-curl localhost:8080/me -H "Authorization: Bearer <앱에서 받은 Supabase 액세스 토큰>"
+curl 127.0.0.1:18080/me -H "Authorization: Bearer <앱에서 받은 Supabase 액세스 토큰>"
 ```
 
 이미지는 서버를 거치지 않는다: 앱이 Supabase Storage 에 직접 업로드하고
@@ -119,7 +91,7 @@ DB 마이그레이션 `V2__auth.sql` 는 `profiles.id` 를 `auth.users` 에 FK �
     --schedule="* * * * *" --uri="https://<서버>/internal/publish-due" \
     --http-method=POST --headers="X-Internal-Secret=<시크릿>"
   ```
-- **로컬 개발**: `.env` 에 `PUBLISH_TICKER_SECONDS=30` → 서버가 30초마다 직접 실행
+- **로컬 개발**: `server/.env.development` 에 `PUBLISH_TICKER_SECONDS=30` → 서버가 30초마다 직접 실행
   (인스턴스 여러 개면 티커 끄고 Scheduler 만 — 중복 방지)
 
 발행 시 `created_at` 을 현재로 갱신 → 피드에 새 글로 뜬다.
